@@ -52,6 +52,10 @@
     <string name="appearance_carousel">Карусель: активный по центру</string>
     <string name="appearance_carousel_caption">Список циклически сдвигается так, чтобы текущий режим всегда находился по центру оверлея.</string>
 
+    <string name="behavior_title">Поведение</string>
+    <string name="behavior_wake_on_knob">Первое нажатие будит оверлей</string>
+    <string name="behavior_wake_on_knob_caption">Если оверлей скрыт, первое нажатие на селекторе просто показывает текущий режим, не переключая его — как у штатного селектора. Последующие нажатия переключают режимы.</string>
+
     <string name="duration_title">Длительность отображения</string>
     <string name="duration_preview">Простой показ оверлея</string>
     <string name="duration_switch">При переключении режима</string>

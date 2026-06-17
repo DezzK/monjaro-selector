@@ -99,6 +99,19 @@ public final class DriveModeSettings {
         prefs.edit().putBoolean(PreferenceKeys.KEY_CAROUSEL_MODE, value).apply();
     }
 
+    /**
+     * When true, a knob PREV/NEXT event received while the overlay is hidden
+     * only reveals the overlay at the current mode (no switch), like the stock
+     * selector; events received while it is visible switch modes. Default off.
+     */
+    public boolean isWakeFirstOnKnob() {
+        return prefs.getBoolean(PreferenceKeys.KEY_WAKE_FIRST_ON_KNOB, false);
+    }
+
+    public void setWakeFirstOnKnob(boolean value) {
+        prefs.edit().putBoolean(PreferenceKeys.KEY_WAKE_FIRST_ON_KNOB, value).apply();
+    }
+
     @NonNull
     public List<ModeOrderEntry> getOrder() {
         String json = prefs.getString(PreferenceKeys.KEY_MODE_ORDER, null);

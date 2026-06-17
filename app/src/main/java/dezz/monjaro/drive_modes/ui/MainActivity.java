@@ -227,6 +227,10 @@ public class MainActivity extends AppCompatActivity {
         binding.switchCarousel.setChecked(settings.isCarouselMode());
         binding.switchCarousel.setOnCheckedChangeListener(
                 (btn, checked) -> settings.setCarouselMode(checked));
+
+        binding.switchWakeOnKnob.setChecked(settings.isWakeFirstOnKnob());
+        binding.switchWakeOnKnob.setOnCheckedChangeListener(
+                (btn, checked) -> settings.setWakeFirstOnKnob(checked));
     }
 
     private void reloadFromRepository() {

@@ -415,6 +415,12 @@ public class OverlayController {
                 && root.getAlpha() > 0.01f;
     }
 
+    /** True while the overlay is on screen (attached, visible, not fading out). */
+    @MainThread
+    public boolean isShowing() {
+        return isCurrentlyVisible();
+    }
+
     // ------------------------------------------------------------------
     // Window / view setup
     // ------------------------------------------------------------------

@@ -247,12 +247,28 @@ public class DriveModeOverlayService extends Service
         Logs.d("Knob step: direction=" + direction + ", steps=" + steps);
         if (direction == null || steps < 1) return;
         List<Integer> enabledOrder = enabledOrderCache;
+        if (enabledOrder.isEmpty()) {
+            Logs.d("Knob step: no enabled modes");
+            return;
+        }
         int switchMs = settings.getAutoHideSwitchMs();
+
+        // "Wake on first press": when enabled and the overlay is currently
+        // hidden, the knob event only reveals the overlay at the current mode
+        // (no switch), mimicking the stock selector. Events received while it
+        // is already visible fall through and switch modes as usual.
+        if (settings.isWakeFirstOnKnob() && !overlay.isShowing()) {
+            Logs.d("Knob step: wake-on-first-press — showing current mode");
+            repository.readCurrentModeAsync(actual -> {
+                int show = enabledOrder.contains(actual) ? actual : enabledOrder.get(0);
+                overlay.show(enabledOrder, show, switchMs);
+            });
+            return;
+        }
+
         if (enabledOrder.size() < 2) {
             Logs.d("Knob step: nothing to switch between (enabled<2)");
-            if (!enabledOrder.isEmpty()) {
-                overlay.show(enabledOrder, repository.getLastKnownMode(), switchMs);
-            }
+            overlay.show(enabledOrder, repository.getLastKnownMode(), switchMs);
             return;
         }
         repository.readCurrentModeAsync(actual -> {
