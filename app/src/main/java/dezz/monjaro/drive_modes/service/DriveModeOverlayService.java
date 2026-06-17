@@ -57,13 +57,6 @@ public class DriveModeOverlayService extends Service
     public static final String ACTION_SHOW_PREVIEW =
             "dezz.monjaro.drive_modes.service.SHOW_PREVIEW";
 
-    /**
-     * Auto-hide after a pill tap. The user made an explicit choice — there is
-     * no point keeping the overlay around, a short visual confirmation flash
-     * is enough.
-     */
-    private static final int AUTO_HIDE_AFTER_TAP_MS = 500;
-
     private static DriveModeOverlayService instance;
 
     /** Returns true while this service is alive (between onCreate and onDestroy). */
@@ -320,7 +313,7 @@ public class DriveModeOverlayService extends Service
         Logs.d("Pill tap: " + modeCode);
         if (!enabledCodesCache.contains(modeCode)) return;
         repository.setMode(modeCode, DriveModeChangeOrigin.PROGRAMMATIC);
-        overlay.show(enabledOrderCache, modeCode, AUTO_HIDE_AFTER_TAP_MS);
+        overlay.show(enabledOrderCache, modeCode, settings.getAutoHideTapMs());
     }
 
     /**

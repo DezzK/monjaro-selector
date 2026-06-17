@@ -120,6 +120,11 @@ public class MainActivity extends AppCompatActivity {
                 binding.durationSwitchValue,
                 settings.getAutoHideSwitchMs(),
                 settings::setAutoHideSwitchMs);
+        bindDurationSlider(
+                binding.sliderTap,
+                binding.durationTapValue,
+                settings.getAutoHideTapMs(),
+                settings::setAutoHideTapMs);
     }
 
     private void bindDurationSlider(@NonNull Slider slider,

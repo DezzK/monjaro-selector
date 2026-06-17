@@ -78,6 +78,17 @@ public final class DriveModeSettings {
         prefs.edit().putInt(PreferenceKeys.KEY_AUTO_HIDE_SWITCH_MS, clampAutoHide(ms)).apply();
     }
 
+    public int getAutoHideTapMs() {
+        return prefs.getInt(PreferenceKeys.KEY_AUTO_HIDE_TAP_MS,
+                PreferenceKeys.DEFAULT_AUTO_HIDE_TAP_MS);
+    }
+
+    public void setAutoHideTapMs(int ms) {
+        int v = Math.max(PreferenceKeys.AUTO_HIDE_TAP_MIN_MS,
+                Math.min(PreferenceKeys.AUTO_HIDE_TAP_MAX_MS, ms));
+        prefs.edit().putInt(PreferenceKeys.KEY_AUTO_HIDE_TAP_MS, v).apply();
+    }
+
     private static int clampAutoHide(int ms) {
         return Math.max(PreferenceKeys.AUTO_HIDE_MIN_MS,
                 Math.min(PreferenceKeys.AUTO_HIDE_MAX_MS, ms));

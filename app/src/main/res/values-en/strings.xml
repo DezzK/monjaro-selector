@@ -59,6 +59,7 @@
     <string name="duration_title">Auto-hide duration</string>
     <string name="duration_preview">Simple overlay show</string>
     <string name="duration_switch">After mode switch</string>
+    <string name="duration_after_tap">After selecting a mode by tap</string>
     <string name="duration_value_seconds">%1$.1f s</string>
     <string name="duration_caption">Touching the overlay (tap or scroll) resets the timer.</string>
 

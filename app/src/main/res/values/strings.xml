@@ -59,6 +59,7 @@
     <string name="duration_title">Длительность отображения</string>
     <string name="duration_preview">Простой показ оверлея</string>
     <string name="duration_switch">При переключении режима</string>
+    <string name="duration_after_tap">После выбора режима тапом</string>
     <string name="duration_value_seconds">%1$.1f с</string>
     <string name="duration_caption">Касание оверлея (тап или скролл) сбрасывает таймер.</string>
 
