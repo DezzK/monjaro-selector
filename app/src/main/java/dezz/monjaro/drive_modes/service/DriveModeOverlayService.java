@@ -17,12 +17,17 @@
 
 package dezz.monjaro.drive_modes.service;
 
+import static dezz.monjaro.drive_modes.car.DriveModeCatalog.NO_MODE;
+
 import android.app.Service;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.ContextThemeWrapper;
 
 import androidx.annotation.MainThread;
@@ -34,13 +39,12 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.IntConsumer;
 
 import dezz.monjaro.drive_modes.MonjaroSelectorApp;
 import dezz.monjaro.drive_modes.R;
-import dezz.monjaro.drive_modes.car.DriveModeChangeOrigin;
 import dezz.monjaro.drive_modes.car.DriveModeRepository;
-import dezz.monjaro.drive_modes.car.RotationDirection;
-import dezz.monjaro.drive_modes.knob.KnobReceiver;
+import dezz.monjaro.drive_modes.car.DriveModeSwitcher;
 import dezz.monjaro.drive_modes.settings.DriveModeSettings;
 import dezz.monjaro.drive_modes.settings.ModeOrderEntry;
 import dezz.monjaro.drive_modes.settings.PreferenceKeys;
@@ -56,6 +60,9 @@ public class DriveModeOverlayService extends Service
             "dezz.monjaro.drive_modes.service.KNOB_STEP";
     public static final String ACTION_SHOW_PREVIEW =
             "dezz.monjaro.drive_modes.service.SHOW_PREVIEW";
+    /** Int extra of {@link #ACTION_KNOB_STEP}: knob steps to move, negative = backward. */
+    public static final String EXTRA_STEP_DELTA =
+            "dezz.monjaro.drive_modes.service.extra.STEP_DELTA";
 
     private static DriveModeOverlayService instance;
 
@@ -64,10 +71,13 @@ public class DriveModeOverlayService extends Service
         return instance != null;
     }
 
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private DriveModeRepository repository;
     private DriveModeSettings settings;
+    private DriveModeSwitcher switcher;
     private OverlayController overlay;
     private int lastNightModeMask = Configuration.UI_MODE_NIGHT_UNDEFINED;
+    private boolean destroyed;
 
     /**
      * Cached data on the UI thread. Recomputed when {@code supportedModes}
@@ -77,6 +87,33 @@ public class DriveModeOverlayService extends Service
      */
     private List<Integer> enabledOrderCache = Collections.emptyList();
     private Set<Integer> enabledCodesCache = Collections.emptySet();
+
+    private final DriveModeSwitcher.Host switcherHost = new DriveModeSwitcher.Host() {
+        @Override
+        public void requestMode(int mode) {
+            repository.setMode(mode);
+        }
+
+        @Override
+        public void readMode(@NonNull IntConsumer callback) {
+            readModeWhileAlive(callback);
+        }
+
+        @Override
+        public void postDelayed(@NonNull Runnable task, long delayMs) {
+            handler.postDelayed(task, delayMs);
+        }
+
+        @Override
+        public void removeCallbacks(@NonNull Runnable task) {
+            handler.removeCallbacks(task);
+        }
+
+        @Override
+        public void onSwitchFailed(int actualMode) {
+            handleSwitchFailed(actualMode);
+        }
+    };
 
     @Override
     public void onCreate() {
@@ -94,10 +131,12 @@ public class DriveModeOverlayService extends Service
         }
 
         settings = MonjaroSelectorApp.get(this).getSettings();
+        switcher = new DriveModeSwitcher(switcherHost, SystemClock::elapsedRealtime);
         repository = DriveModeRepository.get();
         repository.init(this);
         repository.addListener(this);
         repository.addSupportedModesListener(this);
+        switcher.onModeObserved(repository.getLastKnownMode());
 
         overlay = createOverlayForCurrentTheme();
         lastNightModeMask = getResources().getConfiguration().uiMode
@@ -134,9 +173,7 @@ public class DriveModeOverlayService extends Service
         if (intent != null && intent.getAction() != null) {
             switch (intent.getAction()) {
                 case ACTION_KNOB_STEP:
-                    String dir = intent.getStringExtra(KnobReceiver.EXTRA_DIRECTION);
-                    int steps = intent.getIntExtra(KnobReceiver.EXTRA_STEPS, 1);
-                    handleKnobStep(dir, steps);
+                    handleKnobStep(intent.getIntExtra(EXTRA_STEP_DELTA, 0));
                     break;
                 case ACTION_SHOW_PREVIEW:
                     handleShowPreview();
@@ -156,9 +193,14 @@ public class DriveModeOverlayService extends Service
     public void onDestroy() {
         Logs.d("DriveModeOverlayService onDestroy");
         instance = null;
+        destroyed = true;
         if (settings != null) {
             settings.getPrefs().unregisterOnSharedPreferenceChangeListener(this);
         }
+        if (switcher != null) {
+            switcher.cancel();
+        }
+        handler.removeCallbacksAndMessages(null);
         if (repository != null) {
             repository.removeListener(this);
             repository.removeSupportedModesListener(this);
@@ -174,21 +216,14 @@ public class DriveModeOverlayService extends Service
 
     @MainThread
     @Override
-    public void onModeChanged(int previousValue, int newValue, @NonNull DriveModeChangeOrigin origin) {
-        if (origin == DriveModeChangeOrigin.PROGRAMMATIC) {
-            return;
-        }
-
-        // We have no right to change the mode programmatically here — the only
-        // legitimate triggers for a switch are knob and pill tap. Here we just
-        // show the overlay if someone external (voice, MConfig) switched to a
-        // mode that is in the enabled list. If the mode is disabled in our
-        // settings we silently ignore the event — we don't want to mess with
-        // the car on ignition off, app start and other background ECU events.
-        List<Integer> enabledOrder = enabledOrderCache;
-        if (enabledOrder.isEmpty()) return;
-        if (!enabledCodesCache.contains(newValue)) return;
-        overlay.show(enabledOrder, newValue, settings.getAutoHideSwitchMs());
+    public void onModeChanged(int mode) {
+        if (destroyed) return;
+        if (switcher.onModeObserved(mode) != DriveModeSwitcher.Observation.EXTERNAL) return;
+        // Someone else (voice, another app) switched the mode: show it. Modes
+        // outside the user's list are ignored — those are usually background
+        // ECU changes on ignition off / app start that nobody asked to see.
+        if (!enabledCodesCache.contains(mode)) return;
+        overlay.show(enabledOrderCache, mode, settings.getAutoHideSwitchMs());
     }
 
     @MainThread
@@ -230,80 +265,72 @@ public class DriveModeOverlayService extends Service
     }
 
     /**
-     * Handles a knob-step command from {@link KnobReceiver}.
+     * Handles a knob step from {@link dezz.monjaro.drive_modes.knob.KnobReceiver}.
      *
-     * For 2/3-click series: the actual mode is set to the final value
-     * immediately (no delays), while the overlay animates through all
-     * intermediate positions.
+     * The step starts from the switcher's selection, not from a fresh read of
+     * the car: right after a click the ECU is still switching and reads back
+     * no mode (or the old one). For 2/3-click series the car is sent straight
+     * to the final mode while the overlay animates through the ones between.
      */
-    private void handleKnobStep(String direction, int steps) {
-        Logs.d("Knob step: direction=" + direction + ", steps=" + steps);
-        if (direction == null || steps < 1) return;
-        List<Integer> enabledOrder = enabledOrderCache;
-        if (enabledOrder.isEmpty()) {
-            Logs.d("Knob step: no enabled modes");
+    @MainThread
+    private void handleKnobStep(int delta) {
+        Logs.d("Knob step: delta=" + delta);
+        List<Integer> order = enabledOrderCache;
+        if (delta == 0 || order.isEmpty()) return;
+        int current = switcher.getSelectedMode();
+        if (current == NO_MODE) {
+            // Nothing heard from the car yet (e.g. right after boot): read it
+            // once and retry. Guessing would yank the car to the first mode.
+            readModeWhileAlive(mode -> {
+                if (mode == NO_MODE) {
+                    Logs.w("Knob step ignored — current mode not known");
+                    return;
+                }
+                switcher.onModeObserved(mode);
+                handleKnobStep(delta);
+            });
             return;
         }
         int switchMs = settings.getAutoHideSwitchMs();
 
-        // "Wake on first press": when enabled and the overlay is currently
-        // hidden, the knob event only reveals the overlay at the current mode
-        // (no switch), mimicking the stock selector. Events received while it
-        // is already visible fall through and switch modes as usual.
+        // "Wake on first press": while the overlay is hidden the knob only
+        // reveals it at the current mode (no switch), mimicking the stock
+        // selector. Events received while it is visible switch modes.
         if (settings.isWakeFirstOnKnob() && !overlay.isShowing()) {
             Logs.d("Knob step: wake-on-first-press — showing current mode");
-            repository.readCurrentModeAsync(actual -> {
-                int show = enabledOrder.contains(actual) ? actual : enabledOrder.get(0);
-                overlay.show(enabledOrder, show, switchMs);
-            });
+            overlay.show(order, current, switchMs);
             return;
         }
-
-        if (enabledOrder.size() < 2) {
+        if (order.size() < 2) {
             Logs.d("Knob step: nothing to switch between (enabled<2)");
-            overlay.show(enabledOrder, repository.getLastKnownMode(), switchMs);
+            overlay.show(order, current, switchMs);
             return;
         }
-        repository.readCurrentModeAsync(actual -> {
-            if (actual < 0) {
-                // Repository hasn't read a real value from the SDK yet (e.g.
-                // very first knob step right after boot, while initOnIo is
-                // still racing). Skipping is much better than picking a
-                // random fallback and yanking ECU to the first enabled mode.
-                Logs.w("Knob step ignored — current mode not yet known");
-                return;
-            }
-            RotationDirection dir = KnobReceiver.DIRECTION_PREV.equals(direction)
-                    ? RotationDirection.BACKWARD
-                    : RotationDirection.FORWARD;
 
-            List<Integer> intermediateCodes = enumerateSteps(actual, dir, steps, enabledOrder);
-            if (intermediateCodes.isEmpty()) {
-                overlay.show(enabledOrder, actual, switchMs);
-                return;
-            }
-            int finalMode = intermediateCodes.get(intermediateCodes.size() - 1);
-            if (finalMode != actual) {
-                repository.setMode(finalMode, DriveModeChangeOrigin.PROGRAMMATIC);
-            }
-            if (intermediateCodes.size() == 1) {
-                overlay.show(enabledOrder, finalMode, switchMs);
-            } else {
-                overlay.animateStepsTo(enabledOrder, actual, intermediateCodes, switchMs);
-            }
-        });
+        List<Integer> path = DriveModeSwitcher.stepPath(current, delta, order);
+        int target = path.get(path.size() - 1);
+        switcher.select(target);
+        if (path.size() == 1) {
+            overlay.show(order, target, switchMs);
+        } else {
+            overlay.animateStepsTo(order, current, path, switchMs);
+        }
     }
 
+    @MainThread
     private void handleShowPreview() {
-        List<Integer> enabledOrder = enabledOrderCache;
-        if (enabledOrder.isEmpty()) {
+        if (enabledOrderCache.isEmpty()) {
             Logs.d("Preview: no enabled modes");
             return;
         }
         int previewMs = settings.getAutoHidePreviewMs();
-        repository.readCurrentModeAsync(actual -> {
-            int show = enabledOrder.contains(actual) ? actual : enabledOrder.get(0);
-            overlay.show(enabledOrder, show, previewMs);
+        if (switcher.getSelectedMode() != NO_MODE) {
+            overlay.show(enabledOrderCache, switcher.getSelectedMode(), previewMs);
+            return;
+        }
+        readModeWhileAlive(mode -> {
+            switcher.onModeObserved(mode);
+            overlay.show(enabledOrderCache, switcher.getSelectedMode(), previewMs);
         });
     }
 
@@ -312,30 +339,24 @@ public class DriveModeOverlayService extends Service
     private void handleModeTap(int modeCode) {
         Logs.d("Pill tap: " + modeCode);
         if (!enabledCodesCache.contains(modeCode)) return;
-        repository.setMode(modeCode, DriveModeChangeOrigin.PROGRAMMATIC);
+        switcher.select(modeCode);
         overlay.show(enabledOrderCache, modeCode, settings.getAutoHideTapMs());
     }
 
-    /**
-     * Returns the list of intermediate codes (including the final one) for a
-     * series of N steps over {@code enabledOrder} (wrapping around).
-     */
-    static List<Integer> enumerateSteps(int start,
-                                        RotationDirection direction,
-                                        int steps,
-                                        List<Integer> enabledOrder) {
-        List<Integer> result = new ArrayList<>();
-        int n = enabledOrder.size();
-        if (n == 0) return result;
-        int idx = enabledOrder.indexOf(start);
-        int sign = direction == RotationDirection.FORWARD ? 1 : -1;
-        if (idx < 0) {
-            idx = direction == RotationDirection.FORWARD ? -1 : n;
+    /** The car refused the selection: show the mode it really stays in. */
+    @MainThread
+    private void handleSwitchFailed(int actualMode) {
+        if (enabledCodesCache.contains(actualMode)) {
+            overlay.show(enabledOrderCache, actualMode, settings.getAutoHideSwitchMs());
+        } else if (overlay.isShowing()) {
+            overlay.hide();
         }
-        for (int k = 1; k <= steps; k++) {
-            int j = ((idx + sign * k) % n + n) % n;
-            result.add(enabledOrder.get(j));
-        }
-        return result;
+    }
+
+    /** Reads the car's mode; drops the answer if the service is gone by then. */
+    private void readModeWhileAlive(@NonNull IntConsumer callback) {
+        repository.readCurrentModeAsync(mode -> {
+            if (!destroyed) callback.accept(mode);
+        });
     }
 }

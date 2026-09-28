@@ -33,20 +33,14 @@ import dezz.monjaro.drive_modes.util.Logs;
 
 /**
  * Receives intents from MConfig+ and forwards a switch command to
- * {@link DriveModeOverlayService}. Multiplier = number of steps
- * (1, 2 or 3) depending on which exact intent arrived.
+ * {@link DriveModeOverlayService}. The exact action gives the direction and
+ * the number of steps (1, 2 or 3).
  *
  * Safety: on Android 14+ we verify the sender via {@link #getSentFromPackage()}
  * — only packages in the whitelist are accepted (MConfig+, MConfig, our own).
  * On API < 34 the sender package is unknown, so the check is skipped.
  */
 public class KnobReceiver extends BroadcastReceiver {
-
-    public static final String EXTRA_DIRECTION = "dezz.monjaro.drive_modes.extra.DIRECTION";
-    public static final String EXTRA_STEPS = "dezz.monjaro.drive_modes.extra.STEPS";
-
-    public static final String DIRECTION_PREV = "PREV";
-    public static final String DIRECTION_NEXT = "NEXT";
 
     private static final Set<String> TRUSTED_SENDERS = new HashSet<>(Arrays.asList(
             "plus.monjaro",        // MConfig+
@@ -69,23 +63,21 @@ public class KnobReceiver extends BroadcastReceiver {
             return;
         }
 
-        String direction;
-        int steps;
+        int delta;
         switch (action) {
-            case KnobIntents.ACTION_PREV_1: direction = DIRECTION_PREV; steps = 1; break;
-            case KnobIntents.ACTION_PREV_2: direction = DIRECTION_PREV; steps = 2; break;
-            case KnobIntents.ACTION_PREV_3: direction = DIRECTION_PREV; steps = 3; break;
-            case KnobIntents.ACTION_NEXT_1: direction = DIRECTION_NEXT; steps = 1; break;
-            case KnobIntents.ACTION_NEXT_2: direction = DIRECTION_NEXT; steps = 2; break;
-            case KnobIntents.ACTION_NEXT_3: direction = DIRECTION_NEXT; steps = 3; break;
+            case KnobIntents.ACTION_PREV_1: delta = -1; break;
+            case KnobIntents.ACTION_PREV_2: delta = -2; break;
+            case KnobIntents.ACTION_PREV_3: delta = -3; break;
+            case KnobIntents.ACTION_NEXT_1: delta = 1; break;
+            case KnobIntents.ACTION_NEXT_2: delta = 2; break;
+            case KnobIntents.ACTION_NEXT_3: delta = 3; break;
             default: return;
         }
-        Logs.d("Knob intent: " + action + " (direction=" + direction + ", steps=" + steps + ")");
+        Logs.d("Knob intent: " + action + " (delta=" + delta + ")");
 
         Intent svc = new Intent(context, DriveModeOverlayService.class);
         svc.setAction(DriveModeOverlayService.ACTION_KNOB_STEP);
-        svc.putExtra(EXTRA_DIRECTION, direction);
-        svc.putExtra(EXTRA_STEPS, steps);
+        svc.putExtra(DriveModeOverlayService.EXTRA_STEP_DELTA, delta);
         startServiceSafe(context, svc);
     }
 

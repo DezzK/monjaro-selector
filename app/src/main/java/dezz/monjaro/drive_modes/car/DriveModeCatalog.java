@@ -31,6 +31,9 @@ import dezz.monjaro.drive_modes.R;
 
 public final class DriveModeCatalog {
 
+    /** "No drive mode": not known yet, or the car is between two modes. */
+    public static final int NO_MODE = -1;
+
     private static final List<DriveModeDescriptor> ALL;
     private static final Map<Integer, DriveModeDescriptor> BY_CODE;
 
@@ -102,6 +105,15 @@ public final class DriveModeCatalog {
     @Nullable
     public static DriveModeDescriptor byCode(int code) {
         return BY_CODE.get(code);
+    }
+
+    /**
+     * True for a real drive mode. The SDK returns DRIVE_MODE_SELECTION_UNKNOWN
+     * (255) for any ECU state it cannot map — notably while a switch is in
+     * progress — so that value never denotes the car's mode.
+     */
+    public static boolean isKnownMode(int code) {
+        return code != IDriveMode.DRIVE_MODE_SELECTION_UNKNOWN && BY_CODE.containsKey(code);
     }
 
     public static DriveModeDescriptor byCodeOrGeneric(int code) {

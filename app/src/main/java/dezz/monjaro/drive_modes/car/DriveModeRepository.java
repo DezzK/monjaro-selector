@@ -21,7 +21,6 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
-import android.os.SystemClock;
 
 import androidx.annotation.AnyThread;
 import androidx.annotation.MainThread;
@@ -34,10 +33,8 @@ import com.ecarx.xui.adaptapi.car.ICar;
 import com.ecarx.xui.adaptapi.car.base.ICarFunction;
 import com.ecarx.xui.adaptapi.car.vehicle.IDriveMode;
 
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.IntConsumer;
 
 import dezz.monjaro.drive_modes.util.Logs;
 
@@ -47,15 +44,15 @@ import dezz.monjaro.drive_modes.util.Logs;
  * All SDK calls happen on a dedicated "car-io" thread.
  * Listeners are notified on the UI thread.
  *
- * Echo protection: every setMode call records the expected value in
- * programmaticInFlight with a deadline; while the deadline has not expired,
- * a matching value coming back from ECU is classified as PROGRAMMATIC.
+ * Only real modes leave this class: the SDK reads back
+ * DRIVE_MODE_SELECTION_UNKNOWN (255) while the ECU is between two modes, and
+ * that value is reported as {@link DriveModeCatalog#NO_MODE} instead. Deciding
+ * which change is ours and what to request next is up to
+ * {@link DriveModeSwitcher}.
  */
 public final class DriveModeRepository {
 
     private static final int FUNC = IDriveMode.DM_FUNC_DRIVE_MODE_SELECT;
-    private static final long PROGRAMMATIC_TTL_MS = 700L;
-    private static final long DEDUP_WINDOW_MS = 250L;
     private static final int MAX_WATCHER_RETRIES = 3;
     private static final long WATCHER_RETRY_BASE_MS = 2000L;
     private static final int MAX_INIT_RETRIES = 10;
@@ -73,21 +70,17 @@ public final class DriveModeRepository {
     private volatile ICar car;
     private volatile ICarFunction carFunction;
     private volatile int[] supportedModes = new int[0];
-    private volatile int lastKnownMode = -1;
-    private volatile long lastEventAt = 0L;
+    private volatile int lastKnownMode = DriveModeCatalog.NO_MODE;
     private volatile boolean initialized;
-
-    private final Map<Integer, Long> programmaticInFlight = new HashMap<>();
-    private final Object inFlightLock = new Object();
 
     private ICarFunction.IFunctionValueWatcher watcher;
     private int watcherRetries = 0;
     private int initRetries = 0;
-    private final Object eventLock = new Object();
 
     public interface Listener {
+        /** The car reported {@code mode} — always a known mode. */
         @MainThread
-        void onModeChanged(int previousValue, int newValue, @NonNull DriveModeChangeOrigin origin);
+        void onModeChanged(int mode);
     }
 
     public interface SupportedModesListener {
@@ -164,13 +157,13 @@ public final class DriveModeRepository {
             Logs.d("DriveModeRepository init OK");
 
             // The very first getFunctionValue() right after boot sometimes
-            // returns a stale or sentinel value because the SDK isn't fully
-            // wired yet. If we ended up without a known mode, retry shortly
-            // — otherwise the first knob step would see actual=-1 and fall
-            // back to the first enabled mode, which looks like "the overlay
-            // jumps to a random mode" to the user.
-            if (lastKnownMode < 0) {
-                ioHandler.postDelayed(this::attemptInitialRead, 1000);
+            // returns a sentinel value because the SDK isn't fully wired yet.
+            // If we ended up without a known mode, retry shortly so the first
+            // knob step does not have to wait for a read.
+            if (lastKnownMode == DriveModeCatalog.NO_MODE) {
+                ioHandler.postDelayed(() -> {
+                    if (lastKnownMode == DriveModeCatalog.NO_MODE) attemptInitialRead();
+                }, 1000);
             }
         } catch (Throwable t) {
             Logs.e("DriveModeRepository init failed", t);
@@ -179,24 +172,17 @@ public final class DriveModeRepository {
     }
 
     /**
-     * Read the current mode from the SDK and cache it in {@link #lastKnownMode}.
-     * No-op if the SDK isn't bound yet or the read fails / returns a sentinel.
-     * Safe to call multiple times — only successful reads update the cache.
+     * Reads the current mode once the SDK is bound and reports it to the
+     * listeners, so they know the mode before the first change arrives.
      */
     @WorkerThread
     private void attemptInitialRead() {
-        ICarFunction cf = carFunction;
-        if (cf == null) return;
-        try {
-            int current = cf.getFunctionValue(FUNC);
-            if (current >= 0) {
-                lastKnownMode = current;
-                Logs.d("Initial mode read: " + current);
-            } else {
-                Logs.w("Initial mode read returned " + current + " — will rely on watcher events");
-            }
-        } catch (Throwable t) {
-            Logs.w("Initial mode read failed: " + t.getMessage());
+        int mode = readModeOnIo();
+        if (mode != DriveModeCatalog.NO_MODE) {
+            Logs.d("Initial mode read: " + mode);
+            notifyListeners(mode);
+        } else {
+            Logs.w("Initial mode read gave no mode — will rely on watcher events");
         }
     }
 
@@ -254,49 +240,22 @@ public final class DriveModeRepository {
         notifySupportedChanged();
     }
 
-    @WorkerThread
-    private void handleEvent(int newValue) {
-        long now = SystemClock.elapsedRealtime();
-        int previous;
-        // Synchronize the read-then-write of lastKnownMode/lastEventAt so two
-        // concurrent SDK callbacks cannot interleave and dedup against each
-        // other's intermediate state.
-        synchronized (eventLock) {
-            previous = lastKnownMode;
-            if (previous == newValue && (now - lastEventAt) < DEDUP_WINDOW_MS) {
-                return;
-            }
-            lastKnownMode = newValue;
-            lastEventAt = now;
+    /** Watcher event, delivered on an SDK thread. The SDK only fires on changes. */
+    private void handleEvent(int value) {
+        if (!DriveModeCatalog.isKnownMode(value)) {
+            Logs.d("Ignoring mode event " + value);
+            return;
         }
-
-        DriveModeChangeOrigin origin = consumeProgrammatic(newValue, now)
-                ? DriveModeChangeOrigin.PROGRAMMATIC
-                : DriveModeChangeOrigin.EXTERNAL;
-
-        Logs.d("Mode " + previous + " -> " + newValue + " (" + origin + ")");
-        notifyListeners(previous, newValue, origin);
+        Logs.d("Mode " + lastKnownMode + " -> " + value);
+        lastKnownMode = value;
+        notifyListeners(value);
     }
 
-    private boolean consumeProgrammatic(int value, long now) {
-        synchronized (inFlightLock) {
-            Iterator<Map.Entry<Integer, Long>> it = programmaticInFlight.entrySet().iterator();
-            while (it.hasNext()) {
-                Map.Entry<Integer, Long> e = it.next();
-                if (e.getValue() < now) {
-                    it.remove();
-                }
-            }
-            Long deadline = programmaticInFlight.remove(value);
-            return deadline != null && deadline >= now;
-        }
-    }
-
-    private void notifyListeners(int previous, int newValue, DriveModeChangeOrigin origin) {
+    private void notifyListeners(int mode) {
         for (Listener l : listeners) {
             uiHandler.post(() -> {
                 try {
-                    l.onModeChanged(previous, newValue, origin);
+                    l.onModeChanged(mode);
                 } catch (Throwable t) {
                     Logs.w("Listener exception: " + t.getMessage(), t);
                 }
@@ -318,31 +277,43 @@ public final class DriveModeRepository {
         }
     }
 
+    /** Last mode the car reported, or {@link DriveModeCatalog#NO_MODE}. */
     @AnyThread
     public int getLastKnownMode() {
         return lastKnownMode;
     }
 
-    /** Synchronously reads the current mode from the SDK. Do not call from the UI thread. */
+    /**
+     * Reads the current mode from the SDK. Returns {@link DriveModeCatalog#NO_MODE}
+     * when the SDK is not bound, the read fails, or the ECU is between modes.
+     */
     @WorkerThread
-    public int readCurrentMode() {
+    private int readModeOnIo() {
         ICarFunction cf = carFunction;
-        if (cf == null) return lastKnownMode;
+        if (cf == null) return DriveModeCatalog.NO_MODE;
         try {
-            int v = cf.getFunctionValue(FUNC);
-            lastKnownMode = v;
-            return v;
+            int value = cf.getFunctionValue(FUNC);
+            if (!DriveModeCatalog.isKnownMode(value)) {
+                Logs.d("Mode read returned " + value + " — switch in progress?");
+                return DriveModeCatalog.NO_MODE;
+            }
+            lastKnownMode = value;
+            return value;
         } catch (Throwable t) {
-            Logs.w("readCurrentMode failed: " + t.getMessage());
-            return lastKnownMode;
+            Logs.w("Mode read failed: " + t.getMessage());
+            return DriveModeCatalog.NO_MODE;
         }
     }
 
+    /**
+     * Reads the current mode off the UI thread and hands it (or
+     * {@link DriveModeCatalog#NO_MODE}) to {@code callback} on the UI thread.
+     */
     @AnyThread
-    public void readCurrentModeAsync(@NonNull java.util.function.IntConsumer callback) {
+    public void readCurrentModeAsync(@NonNull IntConsumer callback) {
         ioHandler.post(() -> {
-            int v = readCurrentMode();
-            uiHandler.post(() -> callback.accept(v));
+            int mode = readModeOnIo();
+            uiHandler.post(() -> callback.accept(mode));
         });
     }
 
@@ -361,39 +332,24 @@ public final class DriveModeRepository {
         }
     }
 
+    /** Asks the ECU to switch to {@code mode}. The result arrives as a watcher event. */
     @AnyThread
-    public void setMode(int code, @NonNull DriveModeChangeOrigin origin) {
-        ioHandler.post(() -> setModeOnIo(code, origin));
+    public void setMode(int mode) {
+        ioHandler.post(() -> setModeOnIo(mode));
     }
 
     @WorkerThread
-    private void setModeOnIo(int code, DriveModeChangeOrigin origin) {
+    private void setModeOnIo(int mode) {
         ICarFunction cf = carFunction;
         if (cf == null) {
             Logs.w("setMode: carFunction == null");
             return;
         }
-        boolean wroteInFlight = false;
-        if (origin == DriveModeChangeOrigin.PROGRAMMATIC) {
-            synchronized (inFlightLock) {
-                programmaticInFlight.put(code, SystemClock.elapsedRealtime() + PROGRAMMATIC_TTL_MS);
-            }
-            wroteInFlight = true;
-        }
-        boolean ok = false;
         try {
-            ok = cf.setFunctionValue(FUNC, code);
-            Logs.d("setFunctionValue(" + code + ") -> " + ok);
+            boolean ok = cf.setFunctionValue(FUNC, mode);
+            Logs.d("setFunctionValue(" + mode + ") -> " + ok);
         } catch (Throwable t) {
             Logs.w("setFunctionValue failed: " + t.getMessage());
-        }
-        // If the write did not succeed, drop the in-flight entry so a later
-        // external attempt to set the same value is correctly classified as
-        // EXTERNAL rather than swallowed as our own echo.
-        if (wroteInFlight && !ok) {
-            synchronized (inFlightLock) {
-                programmaticInFlight.remove(code);
-            }
         }
     }
 
@@ -511,8 +467,7 @@ public final class DriveModeRepository {
         car = null;
         initialized = false;
         initRetries = 0;
-        synchronized (inFlightLock) {
-            programmaticInFlight.clear();
-        }
+        // Unwatched from here on, so the cached mode would go stale.
+        lastKnownMode = DriveModeCatalog.NO_MODE;
     }
 }

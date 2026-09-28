@@ -79,6 +79,11 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    testOptions {
+        // Logs goes through android.util.Log, which is a stub on the JVM.
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
@@ -90,4 +95,6 @@ dependencies {
 
     compileOnly(files("libs/ecarx.jar"))
     compileOnly(files("libs/ecarx.adaptapi.jar"))
+
+    testImplementation("junit:junit:4.13.2")
 }
