@@ -64,7 +64,8 @@ That's the whole setup — from here the selector is ready to go.
 
 - **Carousel: active in center** — turn this on and the list rotates so the current mode always sits in the middle of the overlay.
 - **Day / night theme** — follows your head unit automatically.
-- **Auto-hide duration** — set two separate times: one for a plain **"show"**, and one for **after a mode switch**. Touching the overlay (tap or scroll) resets the timer. Tap inside or outside the overlay to dismiss it.
+- **Auto-hide duration** — set three separate times: for a plain **"show"**, **after a mode switch**, and **after selecting a mode by tap**. Touching the overlay (tap or scroll) resets the timer. Tap inside or outside the overlay to dismiss it.
+- **First press wakes the overlay** — when the overlay is hidden, the first knob press only shows the current mode, like the stock selector; further presses switch modes. With MConfig+ v43 and newer this already happens without the setting.
 - **Show overlay now** — pops the selector up without changing the mode (a steering-wheel button does the same thing).
 - **Interface** — available in **Russian** and **English**.
 
