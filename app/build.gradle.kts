@@ -21,6 +21,7 @@ plugins {
 
 val appVersionName: String by rootProject.extra
 val appVersionCode: Int by rootProject.extra
+val appVersionTag: String by rootProject.extra
 
 android {
     namespace = "dezz.monjaro.drive_modes"
@@ -34,7 +35,7 @@ android {
         versionName = appVersionName
 
         // APK name: monjaro-drive-modes-vX.Y.Z-{debug,release}.apk
-        setProperty("archivesBaseName", "monjaro-drive-modes-$appVersionName")
+        setProperty("archivesBaseName", "monjaro-drive-modes-$appVersionTag")
 
         vectorDrawables {
             useSupportLibrary = true

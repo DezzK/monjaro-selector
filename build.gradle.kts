@@ -20,22 +20,28 @@ plugins {
 }
 
 /**
- * Version name comes from the `VERSION_NAME` environment variable (e.g.
- * `v1.2.3` or `v1.2.3-beta`). When not set, falls back to `v1.0.0`.
+ * The version has two spellings, both made here, once. The package's versionName is the bare version
+ * (1.2.3); the git tag, and after it the APK file names, put a «v» before it (v1.2.3).
+ */
+val versionTagPrefix = "v"
+
+/**
+ * Version name comes from the `VERSION_NAME` environment variable, given either way (e.g. `v1.2.3` or
+ * `1.2.3-beta` — CI hands over the tag), without the tag's «v». When not set, falls back to `1.0.0`.
  */
 fun resolveVersionName(): String {
     val env = System.getenv("VERSION_NAME")
-    if (!env.isNullOrBlank()) return env
+    if (!env.isNullOrBlank()) return env.removePrefix(versionTagPrefix)
     logger.warn("Environment variable `VERSION_NAME` is not set, using default version")
-    return "v1.0.0"
+    return "1.0.0"
 }
 
 /**
- * versionCode is derived from versionName: vMAJOR.MINOR.PATCH → MAJOR*10000 + MINOR*100 + PATCH.
+ * versionCode is derived from versionName: MAJOR.MINOR.PATCH → MAJOR*10000 + MINOR*100 + PATCH.
  * Suffixes like `-beta` are stripped before parsing.
  */
 fun resolveVersionCode(versionName: String): Int {
-    val clean = versionName.removePrefix("v").replace(Regex("-.*$"), "")
+    val clean = versionName.replace(Regex("-.*$"), "")
     val parts = clean.split(".").map { it.toIntOrNull() ?: 0 }
     val major = parts.getOrNull(0) ?: 0
     val minor = parts.getOrNull(1) ?: 0
@@ -48,5 +54,7 @@ val appVersionCode: Int = resolveVersionCode(appVersionName)
 
 extra["appVersionName"] = appVersionName
 extra["appVersionCode"] = appVersionCode
+// The version as the git tag spells it, and so the APK file names.
+extra["appVersionTag"] = versionTagPrefix + appVersionName
 
 println("Building version: $appVersionName ($appVersionCode)")
