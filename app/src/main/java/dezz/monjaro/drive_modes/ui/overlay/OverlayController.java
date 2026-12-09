@@ -20,6 +20,8 @@ package dezz.monjaro.drive_modes.ui.overlay;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Outline;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.Handler;
@@ -30,6 +32,7 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.view.animation.AccelerateDecelerateInterpolator;
@@ -43,6 +46,8 @@ import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.LinearSnapHelper;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.SnapHelper;
+
+import com.google.android.material.card.MaterialCardView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -435,6 +440,7 @@ public class OverlayController {
         if (root != null && attached) return;
         root = LayoutInflater.from(context).inflate(R.layout.overlay_root, null);
         overlayCard = root.findViewById(R.id.overlay_card);
+        castShadowAsSeeThrough((MaterialCardView) overlayCard);
         recycler = root.findViewById(R.id.overlay_recycler);
 
         LinearLayoutManager lm = new LinearLayoutManager(
@@ -515,6 +521,23 @@ public class OverlayController {
             recycler = null;
             attached = false;
         }
+    }
+
+    /**
+     * Tell the renderer the card is as see-through as its color. Its outline said opaque, and the shadow of an
+     * opaque caster is drawn with a hole where the caster covers it — which the translucent card showed through
+     * as a lighter rectangle inside it, edged by a darker band. With the outline's alpha, the shadow is drawn
+     * whole, so what shows through the card is even.
+     */
+    private static void castShadowAsSeeThrough(MaterialCardView card) {
+        float alpha = Color.alpha(card.getCardBackgroundColor().getDefaultColor()) / 255f;
+        card.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                ViewOutlineProvider.BACKGROUND.getOutline(view, outline);
+                outline.setAlpha(alpha);
+            }
+        });
     }
 
     private void appearIfNeeded() {
