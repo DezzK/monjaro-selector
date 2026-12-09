@@ -30,7 +30,7 @@ import java.util.function.LongSupplier;
 import dezz.monjaro.drive_modes.util.Logs;
 
 /**
- * Moves the car to the drive mode the user selects with the knob or a pill tap.
+ * Moves the car to the drive mode the user selects with the knob or a tile tap.
  *
  * The ECU applies a mode asynchronously: while a switch is in progress the SDK
  * reads back DRIVE_MODE_SELECTION_UNKNOWN, and a request sent during that
@@ -44,6 +44,8 @@ import dezz.monjaro.drive_modes.util.Logs;
  *  - A request the car has not confirmed in time is checked with an explicit
  *    read and resent; if the car keeps refusing it, the selection falls back
  *    to the mode the car actually has and the host is told.
+ *  - Once the car has the selected mode, the host is told too, so the UI can
+ *    stop showing that it is switching.
  *
  * No Android dependencies: car I/O and timers go through {@link Host}.
  */
@@ -84,6 +86,9 @@ public final class DriveModeSwitcher {
 
         /** The car refused the selection and stays in {@code actualMode}. */
         void onSwitchFailed(int actualMode);
+
+        /** The car has the selected {@code mode}: the switch the user asked for is done. */
+        void onSelectionApplied(int mode);
     }
 
     private final Host host;
@@ -112,6 +117,11 @@ public final class DriveModeSwitcher {
      */
     public int getSelectedMode() {
         return target != NO_MODE ? target : actual;
+    }
+
+    /** True while the car has not reached the selected mode yet. */
+    public boolean isSwitching() {
+        return target != NO_MODE;
     }
 
     /** Selects {@code mode}: requests it now, or once the request in flight settles. */
@@ -161,7 +171,7 @@ public final class DriveModeSwitcher {
         host.removeCallbacks(verifyTask);
         inFlight = NO_MODE;
         if (target == actual) {
-            target = NO_MODE;
+            applied();
         } else {
             send(target);
         }
@@ -188,7 +198,7 @@ public final class DriveModeSwitcher {
         if (gen != generation || inFlight == NO_MODE) return; // Settled by this read.
         if (target == actual) {
             // The user came back to the mode the car kept.
-            finish();
+            applied();
         } else if (attempts < MAX_ATTEMPTS) {
             Logs.w("Car stays in " + actual + " instead of " + inFlight + " — resending");
             send(target);
@@ -201,6 +211,13 @@ public final class DriveModeSwitcher {
         Logs.w("Car refused mode " + target + ", stays in " + actual);
         finish();
         host.onSwitchFailed(actual);
+    }
+
+    /** The car has the selection: done, and the host is told. */
+    private void applied() {
+        int mode = target;
+        finish();
+        host.onSelectionApplied(mode);
     }
 
     private void finish() {

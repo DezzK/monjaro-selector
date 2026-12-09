@@ -13,15 +13,39 @@
         android:layout_height="wrap_content"
         app:cardBackgroundColor="@color/overlay_card"
         app:cardCornerRadius="@dimen/overlay_corner"
-        app:cardElevation="12dp">
+        app:cardElevation="16dp"
+        app:strokeColor="@color/overlay_hairline"
+        app:strokeWidth="1dp">
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/overlay_recycler"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:clipToPadding="false"
-            android:overScrollMode="never"
-            android:paddingHorizontal="@dimen/overlay_padding_horizontal"
-            android:paddingVertical="@dimen/overlay_padding_vertical" />
+            android:orientation="vertical">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/overlay_recycler"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:paddingHorizontal="@dimen/overlay_padding"
+                android:paddingTop="@dimen/overlay_padding" />
+
+            <!-- Auto-hide timer: the bar shrinks to nothing as the overlay's time runs out. -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/overlay_timer_height"
+                android:layout_marginHorizontal="@dimen/overlay_timer_inset"
+                android:layout_marginTop="@dimen/overlay_timer_gap"
+                android:layout_marginBottom="@dimen/overlay_padding"
+                android:background="@drawable/bg_overlay_timer">
+
+                <View
+                    android:id="@+id/overlay_timer"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_overlay_timer_bar" />
+            </FrameLayout>
+        </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 </FrameLayout>

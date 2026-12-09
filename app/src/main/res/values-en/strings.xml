@@ -2,28 +2,34 @@
 <resources>
     <string name="app_name">Monjaro Drive Mode Selector</string>
 
-    <string name="title_settings">Drive mode selector</string>
-    <string name="subtitle_settings">Active modes are on top — drag to reorder. Available ones below — tap to add.</string>
+    <string name="status_running">Running</string>
+    <string name="status_running_mode">Running · %1$s</string>
+    <string name="status_no_permission">No overlay permission</string>
+
+    <string name="selector_title">Your selector</string>
+    <string name="selector_caption">This is how it looks on screen. Drag a tile to change the order; × removes a mode.</string>
+    <string name="available_caption">Tap to add to the end of the selector.</string>
+    <string name="tile_switching">switching…</string>
+
     <string name="reset_order">Reset order</string>
     <string name="order_reset_toast">Order has been reset</string>
-    <string name="show_overlay_now">Show overlay now</string>
-    <string name="section_enabled_modes">Active modes</string>
+    <string name="show_overlay_now">Show overlay</string>
     <string name="section_available_modes">Available modes</string>
     <string name="available_empty_hint">All catalog modes are already added.</string>
-    <string name="enabled_empty_hint">No active modes — add at least one from the list below.</string>
-    <string name="remove_mode_cd">Remove from active</string>
+    <string name="enabled_empty_hint">The selector has no modes — add at least one from the list below.</string>
+    <string name="remove_mode_named_cd">Remove “%1$s” from the selector</string>
+    <string name="add_mode_named_cd">Add “%1$s” to the selector</string>
 
     <string name="probe_title">Probe supported modes</string>
     <string name="probe_button">Probe car</string>
     <string name="probe_confirm_title">Probe modes?</string>
-    <string name="probe_confirm_message">The app will ask the car which of the known drive modes it reports as supported and move them to the active list. The rest stays available for manual add.</string>
+    <string name="probe_confirm_message">The app will ask the car which of the known drive modes it reports as supported and move them into your selector. The rest stays available for manual add.</string>
     <string name="probe_confirm_run">Probe</string>
     <string name="probe_result">Supported modes found: %1$d of %2$d</string>
     <string name="probe_failed">Probe failed: SDK is not available</string>
 
     <string name="mconfig_integration_title">MConfig+ integration</string>
-    <string name="mconfig_integration_caption">To block the stock action of the physical selector, use MConfig+: configure the knob to send intents to us.</string>
-    <string name="mconfig_integration_show">Show instructions</string>
+    <string name="mconfig_integration_caption">Blocking the stock selector — instructions</string>
 
     <string name="mconfig_integration_dialog_title">MConfig+ setup</string>
     <string name="mconfig_integration_dialog_close">Got it</string>
@@ -48,7 +54,6 @@
     <string name="copy_to_clipboard_cd">Copy</string>
     <string name="copied_toast">Copied</string>
 
-    <string name="appearance_title">Appearance</string>
     <string name="appearance_carousel">Carousel: active in center</string>
     <string name="appearance_carousel_caption">The list rotates cyclically so the current mode always sits in the middle of the overlay.</string>
 

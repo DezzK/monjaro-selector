@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sizes of a ModeTileView at rest. A tile moves between its idle and its
+         selected size, so each size comes in both. -->
+    <declare-styleable name="ModeTileView">
+        <attr name="tileIconSize" format="dimension" />
+        <attr name="tileIconSizeSelected" format="dimension" />
+        <attr name="tileLabelSize" format="dimension" />
+        <attr name="tileLabelSizeSelected" format="dimension" />
+        <attr name="tileCornerRadius" format="dimension" />
+        <!-- Whether the tile says "switching…" while the car applies its mode.
+             When it does, the caption's line is kept free on every tile so
+             the content does not jump when it appears. -->
+        <attr name="tileShowsPendingCaption" format="boolean" />
+    </declare-styleable>
+</resources>

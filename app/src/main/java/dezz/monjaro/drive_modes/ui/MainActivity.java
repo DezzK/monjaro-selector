@@ -21,27 +21,30 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.drawable.Drawable;
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.LayoutInflater;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.chip.Chip;
+import com.google.android.material.color.MaterialColors;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.slider.Slider;
 import com.google.android.material.snackbar.Snackbar;
 
@@ -58,22 +61,26 @@ import dezz.monjaro.drive_modes.knob.KnobIntents;
 import dezz.monjaro.drive_modes.service.DriveModeOverlayService;
 import dezz.monjaro.drive_modes.settings.DriveModeSettings;
 import dezz.monjaro.drive_modes.settings.ModeOrderEntry;
-import dezz.monjaro.drive_modes.ui.icon.ShadowDrawable;
+import dezz.monjaro.drive_modes.ui.icon.ModeIcon;
 import dezz.monjaro.drive_modes.ui.modes.ModeDragCallback;
-import dezz.monjaro.drive_modes.ui.modes.ModeListAdapter;
+import dezz.monjaro.drive_modes.ui.modes.SelectorStripAdapter;
+import dezz.monjaro.drive_modes.util.Colors;
 
 public class MainActivity extends AppCompatActivity {
 
     private static final String STATE_PERMISSION_DIALOG_SHOWN = "permission_dialog_shown";
+    /** Fill of the status chip, as the share of its status color. */
+    private static final float STATUS_CHIP_FILL_ALPHA = 0.12f;
 
     private ActivityMainBinding binding;
-    private ModeListAdapter adapter;
+    private SelectorStripAdapter adapter;
     private ItemTouchHelper itemTouchHelper;
     private DriveModeSettings settings;
     private boolean permissionDialogShown;
 
     private final DriveModeRepository.SupportedModesListener supportedListener =
             this::onSupportedModesChanged;
+    private final DriveModeRepository.Listener modeListener = this::showCurrentMode;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -84,10 +91,6 @@ public class MainActivity extends AppCompatActivity {
         }
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-        setSupportActionBar(binding.toolbar);
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayShowTitleEnabled(false);
-        }
 
         settings = MonjaroSelectorApp.get(this).getSettings();
         setupList();
@@ -145,30 +148,17 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
-    public boolean onCreateOptionsMenu(@NonNull Menu menu) {
-        getMenuInflater().inflate(R.menu.menu_main, menu);
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
-        if (item.getItemId() == R.id.action_about) {
-            startActivity(new Intent(this, AboutActivity.class));
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
-
-    @Override
     protected void onStart() {
         super.onStart();
         DriveModeRepository.get().addSupportedModesListener(supportedListener);
+        DriveModeRepository.get().addListener(modeListener);
     }
 
     @Override
     protected void onStop() {
         super.onStop();
         DriveModeRepository.get().removeSupportedModesListener(supportedListener);
+        DriveModeRepository.get().removeListener(modeListener);
     }
 
     @Override
@@ -183,10 +173,39 @@ public class MainActivity extends AppCompatActivity {
         } else if (!permissionDialogShown) {
             showOverlayPermissionDialog();
         }
+        showCurrentMode(DriveModeRepository.get().getLastKnownMode());
+        DriveModeRepository.get().readCurrentModeAsync(mode -> {
+            if (binding != null && mode != DriveModeCatalog.NO_MODE) showCurrentMode(mode);
+        });
+    }
+
+    /**
+     * The car's mode, selected in the preview and named in the status chip,
+     * which also tells whether the selector can work at all.
+     */
+    private void showCurrentMode(int mode) {
+        adapter.setCurrentMode(mode);
+        TextView chip = binding.statusChip;
+        String text;
+        @ColorInt int color;
+        if (!hasOverlayPermission()) {
+            text = getString(R.string.status_no_permission);
+            color = MaterialColors.getColor(chip, androidx.appcompat.R.attr.colorError);
+        } else {
+            text = DriveModeCatalog.isKnownMode(mode)
+                    ? getString(R.string.status_running_mode,
+                            getString(DriveModeCatalog.byCodeOrGeneric(mode).labelRes))
+                    : getString(R.string.status_running);
+            color = ContextCompat.getColor(this, R.color.status_ok);
+        }
+        chip.setText(text);
+        chip.setTextColor(color);
+        chip.setBackgroundTintList(ColorStateList.valueOf(Colors.withAlpha(color, STATUS_CHIP_FILL_ALPHA)));
+        TextViewCompat.setCompoundDrawableTintList(chip, ColorStateList.valueOf(color));
     }
 
     private void setupList() {
-        adapter = new ModeListAdapter(new ModeListAdapter.Callback() {
+        adapter = new SelectorStripAdapter(new SelectorStripAdapter.Callback() {
             @Override
             public void onRemove(int code) {
                 disableMode(code);
@@ -202,14 +221,19 @@ public class MainActivity extends AppCompatActivity {
                 itemTouchHelper.startDrag(vh);
             }
         });
-        binding.recyclerModes.setLayoutManager(new LinearLayoutManager(this));
+        binding.recyclerModes.setLayoutManager(
+                new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         binding.recyclerModes.setAdapter(adapter);
         itemTouchHelper = new ItemTouchHelper(new ModeDragCallback(adapter));
         itemTouchHelper.attachToRecyclerView(binding.recyclerModes);
     }
 
     private void setupControls() {
-        binding.btnShowIntegration.setOnClickListener(v -> showIntegrationDialog());
+        binding.cardMconfig.setOnClickListener(v -> showIntegrationDialog());
+        binding.btnAbout.setOnClickListener(v -> startActivity(new Intent(this, AboutActivity.class)));
+        binding.statusChip.setOnClickListener(v -> {
+            if (!hasOverlayPermission()) showOverlayPermissionDialog();
+        });
 
         binding.btnPreview.setOnClickListener(v -> {
             if (!hasOverlayPermission()) {
@@ -229,13 +253,18 @@ public class MainActivity extends AppCompatActivity {
 
         binding.btnProbe.setOnClickListener(v -> showProbeConfirm());
 
-        binding.switchCarousel.setChecked(settings.isCarouselMode());
-        binding.switchCarousel.setOnCheckedChangeListener(
-                (btn, checked) -> settings.setCarouselMode(checked));
+        bindSwitchRow(binding.rowCarousel, binding.switchCarousel,
+                settings.isCarouselMode(), settings::setCarouselMode);
+        bindSwitchRow(binding.rowWakeOnKnob, binding.switchWakeOnKnob,
+                settings.isWakeFirstOnKnob(), settings::setWakeFirstOnKnob);
+    }
 
-        binding.switchWakeOnKnob.setChecked(settings.isWakeFirstOnKnob());
-        binding.switchWakeOnKnob.setOnCheckedChangeListener(
-                (btn, checked) -> settings.setWakeFirstOnKnob(checked));
+    /** A setting row: the switch saves the setting, and a tap anywhere on the row flips it. */
+    private void bindSwitchRow(@NonNull View row, @NonNull MaterialSwitch toggle, boolean initial,
+                               @NonNull java.util.function.Consumer<Boolean> onChanged) {
+        toggle.setChecked(initial);
+        toggle.setOnCheckedChangeListener((btn, checked) -> onChanged.accept(checked));
+        row.setOnClickListener(v -> toggle.toggle());
     }
 
     private void reloadFromRepository() {
@@ -272,17 +301,15 @@ public class MainActivity extends AppCompatActivity {
         binding.availableEmptyHint.setVisibility(available.isEmpty() ? View.VISIBLE : View.GONE);
         for (int code : available) {
             DriveModeDescriptor desc = DriveModeCatalog.byCodeOrGeneric(code);
-            com.google.android.material.chip.Chip chip = new com.google.android.material.chip.Chip(this);
+            Chip chip = new Chip(this);
             chip.setText(getString(desc.labelRes));
-            Drawable raw = ContextCompat.getDrawable(this, desc.iconRes);
-            chip.setChipIcon(raw != null ? new ShadowDrawable(raw) : null);
-            // Match the policy used in the row/overlay: keep OEM colors on
-            // pre-colored icons, tint only plain white silhouettes.
-            chip.setChipIconTint(desc.iconIsColored
-                    ? null
-                    : android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this, desc.accentRes)));
+            ModeIcon.applyTo(chip, desc);
             chip.setChipIconSize(getResources().getDimension(R.dimen.chip_icon_size));
             chip.setChipIconVisible(true);
+            chip.setCloseIconResource(R.drawable.ic_add);
+            chip.setCloseIconVisible(true);
+            chip.setCloseIconContentDescription(getString(R.string.add_mode_named_cd, getString(desc.labelRes)));
+            chip.setOnCloseIconClickListener(v -> enableMode(code));
             chip.setCheckable(false);
             chip.setOnClickListener(v -> enableMode(code));
             binding.chipsAvailable.addView(chip);

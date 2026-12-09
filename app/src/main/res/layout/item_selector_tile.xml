@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A mode in the settings preview of the selector: the overlay's tile, with a
+     grip to drag it by (a long press anywhere works too) and × to remove it. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="wrap_content"
+    android:layout_height="@dimen/compact_tile_height"
+    android:layout_marginEnd="8dp">
+
+    <dezz.monjaro.drive_modes.ui.tile.ModeTileView
+        android:id="@+id/tile"
+        style="@style/Widget.MonjaroDriveModes.ModeTile.Compact"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent" />
+
+    <ImageView
+        android:id="@+id/drag_handle"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_gravity="top|start"
+        android:alpha="0.6"
+        android:contentDescription="@null"
+        android:padding="11dp"
+        android:src="@drawable/ic_drag_indicator" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_remove"
+        style="@style/Widget.Material3.Button.IconButton"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_gravity="top|end"
+        app:icon="@drawable/ic_close"
+        app:iconSize="16dp"
+        app:iconTint="?attr/colorOnSurfaceVariant" />
+</FrameLayout>

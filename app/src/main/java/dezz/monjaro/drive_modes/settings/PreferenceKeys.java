@@ -34,7 +34,7 @@ public final class PreferenceKeys {
     public static final int DEFAULT_AUTO_HIDE_PREVIEW_MS = 5000;
     /** Shorter: after a switch we only need to visually confirm the new mode. */
     public static final int DEFAULT_AUTO_HIDE_SWITCH_MS = 3000;
-    /** After an explicit pill tap the choice is made — a short confirmation flash. */
+    /** After an explicit tile tap the choice is made — a short confirmation flash. */
     public static final int DEFAULT_AUTO_HIDE_TAP_MS = 500;
 
     public static final int AUTO_HIDE_MIN_MS = 1500;

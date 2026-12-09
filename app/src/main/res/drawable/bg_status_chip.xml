@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status chip in the settings top bar; tinted with the status color in code. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <!-- Larger than half of any chip height: fully rounded ends. -->
+    <corners android:radius="100dp" />
+    <solid android:color="@android:color/white" />
+</shape>

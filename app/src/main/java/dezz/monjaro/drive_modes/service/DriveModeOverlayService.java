@@ -113,6 +113,11 @@ public class DriveModeOverlayService extends Service
         public void onSwitchFailed(int actualMode) {
             handleSwitchFailed(actualMode);
         }
+
+        @Override
+        public void onSelectionApplied(int mode) {
+            if (overlay != null) overlay.setSwitching(false);
+        }
     };
 
     @Override
@@ -223,7 +228,7 @@ public class DriveModeOverlayService extends Service
         // outside the user's list are ignored — those are usually background
         // ECU changes on ignition off / app start that nobody asked to see.
         if (!enabledCodesCache.contains(mode)) return;
-        overlay.show(enabledOrderCache, mode, settings.getAutoHideSwitchMs());
+        showOverlay(mode, settings.getAutoHideSwitchMs());
     }
 
     @MainThread
@@ -298,12 +303,12 @@ public class DriveModeOverlayService extends Service
         // selector. Events received while it is visible switch modes.
         if (settings.isWakeFirstOnKnob() && !overlay.isShowing()) {
             Logs.d("Knob step: wake-on-first-press — showing current mode");
-            overlay.show(order, current, switchMs);
+            showOverlay(current, switchMs);
             return;
         }
         if (order.size() < 2) {
             Logs.d("Knob step: nothing to switch between (enabled<2)");
-            overlay.show(order, current, switchMs);
+            showOverlay(current, switchMs);
             return;
         }
 
@@ -311,9 +316,9 @@ public class DriveModeOverlayService extends Service
         int target = path.get(path.size() - 1);
         switcher.select(target);
         if (path.size() == 1) {
-            overlay.show(order, target, switchMs);
+            showOverlay(target, switchMs);
         } else {
-            overlay.animateStepsTo(order, current, path, switchMs);
+            overlay.animateStepsTo(order, current, path, switcher.isSwitching(), switchMs);
         }
     }
 
@@ -325,35 +330,41 @@ public class DriveModeOverlayService extends Service
         }
         int previewMs = settings.getAutoHidePreviewMs();
         if (switcher.getSelectedMode() != NO_MODE) {
-            overlay.show(enabledOrderCache, switcher.getSelectedMode(), previewMs);
+            showOverlay(switcher.getSelectedMode(), previewMs);
             return;
         }
         readModeWhileAlive(mode -> {
             switcher.onModeObserved(mode);
-            overlay.show(enabledOrderCache, switcher.getSelectedMode(), previewMs);
+            showOverlay(switcher.getSelectedMode(), previewMs);
         });
     }
 
-    /** Handles a tap on an overlay pill — switch to that mode. */
+    /** Handles a tap on an overlay tile — switch to that mode. */
     @MainThread
     private void handleModeTap(int modeCode) {
-        Logs.d("Pill tap: " + modeCode);
+        Logs.d("Tile tap: " + modeCode);
         if (!enabledCodesCache.contains(modeCode)) return;
         switcher.select(modeCode);
-        overlay.show(enabledOrderCache, modeCode, settings.getAutoHideTapMs());
+        showOverlay(modeCode, settings.getAutoHideTapMs());
     }
 
     /** The car refused the selection: show the mode it really stays in. */
     @MainThread
     private void handleSwitchFailed(int actualMode) {
         if (enabledCodesCache.contains(actualMode)) {
-            overlay.show(enabledOrderCache, actualMode, settings.getAutoHideSwitchMs());
+            showOverlay(actualMode, settings.getAutoHideSwitchMs());
         } else if (overlay.isShowing()) {
             overlay.hide();
         }
     }
 
     /** Reads the car's mode; drops the answer if the service is gone by then. */
+    /** Shows the enabled modes with {@code code} selected, and whether the car is still switching. */
+    @MainThread
+    private void showOverlay(int code, int autoHideMs) {
+        overlay.show(enabledOrderCache, code, switcher.isSwitching(), autoHideMs);
+    }
+
     private void readModeWhileAlive(@NonNull IntConsumer callback) {
         repository.readCurrentModeAsync(mode -> {
             if (!destroyed) callback.accept(mode);

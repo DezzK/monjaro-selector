@@ -27,27 +27,21 @@ public final class DriveModeDescriptor {
     public final String key;
     @StringRes public final int labelRes;
     @DrawableRes public final int iconRes;
+    /**
+     * The mode's color: its icon is tinted with it, and its tile highlight and
+     * the overlay's auto-hide bar use it. For OEM icons it is the icon's own
+     * brand color, so tinting leaves them as they are.
+     */
     @ColorRes public final int accentRes;
-    /** True for OEM icons that carry their own brand colors and must not be tinted. */
-    public final boolean iconIsColored;
-
-    public DriveModeDescriptor(int code, String key,
-                               @StringRes int labelRes,
-                               @DrawableRes int iconRes,
-                               @ColorRes int accentRes,
-                               boolean iconIsColored) {
-        this.code = code;
-        this.key = key;
-        this.labelRes = labelRes;
-        this.iconRes = iconRes;
-        this.accentRes = accentRes;
-        this.iconIsColored = iconIsColored;
-    }
 
     public DriveModeDescriptor(int code, String key,
                                @StringRes int labelRes,
                                @DrawableRes int iconRes,
                                @ColorRes int accentRes) {
-        this(code, key, labelRes, iconRes, accentRes, false);
+        this.code = code;
+        this.key = key;
+        this.labelRes = labelRes;
+        this.iconRes = iconRes;
+        this.accentRes = accentRes;
     }
 }

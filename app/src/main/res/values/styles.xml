@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mode tile on the overlay. -->
+    <style name="Widget.MonjaroDriveModes.ModeTile.Overlay" parent="">
+        <item name="android:minWidth">@dimen/overlay_tile_min_width</item>
+        <item name="tileIconSize">@dimen/overlay_tile_icon</item>
+        <item name="tileIconSizeSelected">@dimen/overlay_tile_icon_selected</item>
+        <item name="tileLabelSize">@dimen/overlay_tile_label</item>
+        <item name="tileLabelSizeSelected">@dimen/overlay_tile_label_selected</item>
+        <item name="tileCornerRadius">@dimen/overlay_tile_corner</item>
+        <item name="tileShowsPendingCaption">true</item>
+    </style>
+
+    <!-- The same tile in the settings preview of the overlay. -->
+    <style name="Widget.MonjaroDriveModes.ModeTile.Compact" parent="">
+        <item name="android:minWidth">@dimen/compact_tile_width</item>
+        <item name="tileIconSize">@dimen/compact_tile_icon</item>
+        <item name="tileIconSizeSelected">@dimen/compact_tile_icon_selected</item>
+        <item name="tileLabelSize">@dimen/compact_tile_label</item>
+        <item name="tileLabelSizeSelected">@dimen/compact_tile_label_selected</item>
+        <item name="tileCornerRadius">@dimen/compact_tile_corner</item>
+        <item name="tileShowsPendingCaption">false</item>
+    </style>
+
+    <!-- Settings screen: a section card. -->
+    <style name="Widget.MonjaroDriveModes.SectionCard" parent="Widget.Material3.CardView.Outlined">
+        <item name="cardBackgroundColor">?attr/colorSurface</item>
+        <item name="cardCornerRadius">@dimen/card_corner</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeColor">?attr/colorSurfaceVariant</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <!-- Settings screen: title of a section card. -->
+    <style name="TextAppearance.MonjaroDriveModes.SectionTitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

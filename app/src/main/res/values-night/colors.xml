@@ -10,19 +10,14 @@
     <color name="m3_on_surface_variant">#A4A8B2</color>
     <color name="m3_outline">#3A3D45</color>
 
-    <color name="overlay_card">#E61B1E27</color>
-    <color name="overlay_stroke">#33FFFFFF</color>
-    <color name="pill_active_bg">#4DFFFFFF</color>
-    <color name="pill_inactive_bg">#00FFFFFF</color>
+    <color name="overlay_card">#F010131A</color>
+    <color name="overlay_hairline">#14FFFFFF</color>
 
-    <!-- Dark-варианты accent-палитры — посветлее для контраста на тёмном фоне -->
-    <color name="accent_comfort">#8DAFFF</color>
-    <color name="accent_eco">#7DDDA2</color>
-    <color name="accent_sport">#FF7B5B</color>
-    <color name="accent_snow">#A8D8FF</color>
+    <color name="status_ok">#7DDDA2</color>
+
+    <!-- Dark variants of the silhouette accents — lighter for contrast on dark. -->
     <color name="accent_offroad">#C49A6C</color>
     <color name="accent_mud">#9C7B4F</color>
-    <color name="accent_sand">#E6C97A</color>
     <color name="accent_rock">#B0B0B8</color>
     <color name="accent_power">#FFD15B</color>
     <color name="accent_hybrid">#7BC8C8</color>

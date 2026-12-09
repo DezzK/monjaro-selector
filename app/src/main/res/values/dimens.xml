@@ -1,35 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="page_padding">24dp</dimen>
-    <dimen name="card_corner">20dp</dimen>
-    <dimen name="card_padding">16dp</dimen>
-    <dimen name="row_height">72dp</dimen>
-    <dimen name="row_icon">36dp</dimen>
-    <!-- ImageView size for icons rendered through ShadowDrawable. The shadow
-         reserves the outer ~20%, so the actual glyph ends up close to the
-         bare-icon size we used before. -->
-    <dimen name="row_icon_image">28dp</dimen>
-    <dimen name="chip_icon_size">22dp</dimen>
-    <dimen name="overlay_corner">48dp</dimen>
-    <dimen name="overlay_padding_horizontal">56dp</dimen>
-    <dimen name="overlay_padding_vertical">40dp</dimen>
-    <!-- Each pill has two rest-state sizes: active (large) and inactive
-         (small). At rest the views actually take their natural state size, so
-         VectorDrawables rasterize directly at the displayed pixel count and
-         look crisp in both states. Animation between the two uses scaleX/Y
-         on the larger (active) layout — motion masks the bitmap interpolation,
-         and the snap to the target rest layout happens when the animation
-         lands. Inactive values are exactly active * 0.71. -->
-    <dimen name="overlay_pill_icon">152dp</dimen>
-    <dimen name="overlay_pill_icon_image">113dp</dimen>
-    <dimen name="overlay_pill_label">28sp</dimen>
-    <dimen name="overlay_pill_icon_small">108dp</dimen>
-    <dimen name="overlay_pill_icon_image_small">80dp</dimen>
-    <dimen name="overlay_pill_label_small">20sp</dimen>
-    <!-- Fixed pill height keeps the carousel row even regardless of which
-         pills are active; content inside is centered. Sized for the active
-         state plus padding. -->
-    <dimen name="overlay_pill_height">220dp</dimen>
-    <dimen name="overlay_pill_min_width">180dp</dimen>
-    <dimen name="overlay_item_spacing">12dp</dimen>
+    <!-- ===== Settings screen ===== -->
+    <dimen name="page_padding">32dp</dimen>
+    <dimen name="top_bar_height">72dp</dimen>
+    <dimen name="column_gap">20dp</dimen>
+    <!-- The right column (behavior, timings, MConfig+); the left one takes the rest. -->
+    <dimen name="side_column_width">440dp</dimen>
+    <dimen name="card_corner">24dp</dimen>
+    <dimen name="card_padding">20dp</dimen>
+    <dimen name="card_gap">16dp</dimen>
+    <dimen name="chip_icon_size">24dp</dimen>
+
+    <!-- ===== Overlay ===== -->
+    <dimen name="overlay_corner">32dp</dimen>
+    <dimen name="overlay_padding">20dp</dimen>
+    <!-- Half the gap between two tiles: each tile has it on both sides. -->
+    <dimen name="overlay_item_spacing">4dp</dimen>
+    <dimen name="overlay_timer_height">4dp</dimen>
+    <dimen name="overlay_timer_gap">16dp</dimen>
+    <!-- Timer track ends, from the card edge: a little inside the tiles. -->
+    <dimen name="overlay_timer_inset">32dp</dimen>
+
+    <!-- ===== Mode tiles =====
+         Icons are drawn through ShadowDrawable, whose shadow takes the outer
+         20% of the ImageView, so an icon size here is its glyph's / 0.8. A tile
+         rests at its idle or selected size, so the vector rasterizes at the
+         pixel size it is shown at; in between it is laid out frame by frame. -->
+    <dimen name="tile_stroke">2dp</dimen>
+
+    <dimen name="overlay_tile_min_width">164dp</dimen>
+    <dimen name="overlay_tile_height">196dp</dimen>
+    <dimen name="overlay_tile_icon">80dp</dimen>
+    <dimen name="overlay_tile_icon_selected">113dp</dimen>
+    <dimen name="overlay_tile_label">18sp</dimen>
+    <dimen name="overlay_tile_label_selected">24sp</dimen>
+    <dimen name="overlay_tile_corner">24dp</dimen>
+
+    <dimen name="compact_tile_width">112dp</dimen>
+    <dimen name="compact_tile_height">124dp</dimen>
+    <dimen name="compact_tile_icon">55dp</dimen>
+    <dimen name="compact_tile_icon_selected">65dp</dimen>
+    <dimen name="compact_tile_label">14sp</dimen>
+    <dimen name="compact_tile_label_selected">15sp</dimen>
+    <dimen name="compact_tile_corner">18dp</dimen>
+
+    <!-- Share of the mode color filling the selected tile: light theme. -->
+    <item name="tile_fill_alpha" type="dimen" format="float">0.12</item>
 </resources>

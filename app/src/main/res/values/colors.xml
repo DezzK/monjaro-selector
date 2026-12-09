@@ -10,21 +10,30 @@
     <color name="m3_on_surface_variant">#5F6266</color>
     <color name="m3_outline">#D8D6CE</color>
 
-    <!-- Overlay & pills. На светлом фоне активный pill подсвечивается
-         заметным тёмным фоном; неактивный — полностью прозрачный. -->
+    <!-- Overlay card, also the backdrop of its preview in settings. Mode tiles
+         measure their highlight's contrast against it. -->
     <color name="overlay_card">#F2FAFAFA</color>
-    <color name="overlay_stroke">#33000000</color>
-    <color name="pill_active_bg">#33000000</color>
-    <color name="pill_inactive_bg">#00000000</color>
+    <!-- Hairline neutral: the card's outline and the empty auto-hide track. -->
+    <color name="overlay_hairline">#14000000</color>
 
-    <!-- Drive-mode accents — общие для обеих тем, насыщенные для контраста на белом. -->
-    <color name="accent_comfort">#3963D8</color>
-    <color name="accent_eco">#1F9E58</color>
-    <color name="accent_sport">#E04A2C</color>
-    <color name="accent_snow">#3B95E0</color>
+    <!-- "Service is running" status chip in settings. -->
+    <color name="status_ok">#1F7A45</color>
+
+    <!-- OEM drive-mode icons keep their own brand colors in both themes. Their
+         vectors fill with these, and the catalog uses them as the modes' accent,
+         so the icon, its tile highlight and the auto-hide bar agree. -->
+    <color name="mode_comfort">#FFFFFF</color>
+    <color name="mode_eco">#4763B8</color>
+    <color name="mode_sport">#E90001</color>
+    <color name="mode_snow">#4765B1</color>
+    <color name="mode_offroad">#8E632F</color>
+    <color name="mode_sand">#AC7F4F</color>
+    <color name="mode_adaptive">#4CBD38</color>
+
+    <!-- Accents tinting the plain white mode silhouettes — saturated for
+         contrast on white. -->
     <color name="accent_offroad">#8E5C2E</color>
     <color name="accent_mud">#6B4A2A</color>
-    <color name="accent_sand">#B58F34</color>
     <color name="accent_rock">#62656D</color>
     <color name="accent_power">#C0901C</color>
     <color name="accent_hybrid">#2E9090</color>

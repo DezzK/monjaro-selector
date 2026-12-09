@@ -15,21 +15,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+
 package dezz.monjaro.drive_modes.ui.modes;
 
 import android.annotation.SuppressLint;
-import android.content.Context;
-import android.content.res.ColorStateList;
-import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
@@ -41,14 +36,15 @@ import java.util.List;
 import dezz.monjaro.drive_modes.R;
 import dezz.monjaro.drive_modes.car.DriveModeCatalog;
 import dezz.monjaro.drive_modes.car.DriveModeDescriptor;
-import dezz.monjaro.drive_modes.ui.icon.ShadowDrawable;
+import dezz.monjaro.drive_modes.ui.tile.ModeTileView;
 
 /**
- * Adapter for the "active modes" list. Only enabled modes live here — the
- * user adds a mode by tapping a chip in the "available" section and removes
- * it via the trash button on the row.
+ * The enabled modes as the settings preview of the selector: the overlay's
+ * tiles in the overlay's order, the car's current mode selected. The user drags
+ * a tile to reorder and removes it with its ×; new modes come from the
+ * "available" chips.
  */
-public class ModeListAdapter extends RecyclerView.Adapter<ModeListAdapter.Vh> {
+public class SelectorStripAdapter extends RecyclerView.Adapter<SelectorStripAdapter.Vh> {
 
     public interface Callback {
         void onRemove(int code);
@@ -58,8 +54,9 @@ public class ModeListAdapter extends RecyclerView.Adapter<ModeListAdapter.Vh> {
 
     private final List<Integer> codes = new ArrayList<>();
     private final Callback callback;
+    private int currentMode = DriveModeCatalog.NO_MODE;
 
-    public ModeListAdapter(@NonNull Callback callback) {
+    public SelectorStripAdapter(@NonNull Callback callback) {
         this.callback = callback;
     }
 
@@ -67,6 +64,17 @@ public class ModeListAdapter extends RecyclerView.Adapter<ModeListAdapter.Vh> {
         codes.clear();
         codes.addAll(enabled);
         notifyDataSetChanged();
+    }
+
+    /** Selects the car's {@code mode} in the preview. */
+    public void setCurrentMode(int mode) {
+        if (mode == currentMode) return;
+        int prev = currentMode;
+        currentMode = mode;
+        for (int i = 0; i < codes.size(); i++) {
+            int c = codes.get(i);
+            if (c == prev || c == mode) notifyItemChanged(i);
+        }
     }
 
     public void onItemMove(int from, int to) {
@@ -84,7 +92,7 @@ public class ModeListAdapter extends RecyclerView.Adapter<ModeListAdapter.Vh> {
     @SuppressLint("ClickableViewAccessibility")
     public Vh onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View v = LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.item_drive_mode_row, parent, false);
+                .inflate(R.layout.item_selector_tile, parent, false);
         final Vh holder = new Vh(v);
         holder.removeButton.setOnClickListener(v2 -> {
             int pos = holder.getBindingAdapterPosition();
@@ -104,18 +112,9 @@ public class ModeListAdapter extends RecyclerView.Adapter<ModeListAdapter.Vh> {
     public void onBindViewHolder(@NonNull Vh h, int position) {
         int code = codes.get(position);
         DriveModeDescriptor desc = DriveModeCatalog.byCodeOrGeneric(code);
-        Context ctx = h.itemView.getContext();
-
-        Drawable raw = ContextCompat.getDrawable(ctx, desc.iconRes);
-        h.icon.setImageDrawable(raw != null ? new ShadowDrawable(raw) : null);
-        // OEM-colored icons carry their own brand colors; tinting them would
-        // wash that out, so we only tint plain white silhouettes.
-        if (desc.iconIsColored) {
-            h.icon.setImageTintList(null);
-        } else {
-            h.icon.setImageTintList(ColorStateList.valueOf(ContextCompat.getColor(ctx, desc.accentRes)));
-        }
-        h.label.setText(desc.labelRes);
+        h.tile.show(desc, code == currentMode, /* switching */ false);
+        h.removeButton.setContentDescription(h.itemView.getContext()
+                .getString(R.string.remove_mode_named_cd, h.itemView.getContext().getString(desc.labelRes)));
     }
 
     @Override
@@ -124,15 +123,13 @@ public class ModeListAdapter extends RecyclerView.Adapter<ModeListAdapter.Vh> {
     }
 
     static class Vh extends RecyclerView.ViewHolder {
-        final ImageView icon;
-        final TextView label;
-        final ImageView dragHandle;
+        final ModeTileView tile;
+        final View dragHandle;
         final MaterialButton removeButton;
 
         Vh(View v) {
             super(v);
-            icon = v.findViewById(R.id.icon_mode);
-            label = v.findViewById(R.id.label_mode);
+            tile = v.findViewById(R.id.tile);
             dragHandle = v.findViewById(R.id.drag_handle);
             removeButton = v.findViewById(R.id.btn_remove);
         }

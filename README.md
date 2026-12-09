@@ -10,9 +10,10 @@ Switching drive modes on your **Geely Monjaro** shouldn't mean poking at a slow,
 
 ## Why you'll like it
 
-- **One-tap switching** — a horizontal strip of your chosen drive modes appears on screen; the current mode is enlarged and highlighted in the center.
+- **One-tap switching** — a horizontal strip of your chosen drive modes appears on screen. Every mode keeps its icon's color, so you find it at a glance; the current one is enlarged on a tile of its own color.
 - **Your modes, your order** — pick only the modes you actually use and arrange them how you like.
 - **Two ways to switch** — tap a mode on the overlay, or turn the physical selector knob (the knob needs MConfig+, see below).
+- **You see what the car is doing** — while the car is still switching, the new mode's tile pulses and says so; a thin bar under the modes shows how long the overlay stays up.
 - **Always there when you need it** — pop the selector up with a steering-wheel button without changing the mode, and it tucks itself away again automatically.
 
 ---
@@ -32,7 +33,7 @@ Either way, the overlay is yours to shape: choose the modes, set the order, and 
 
 1. **Install** — download the APK from the [Releases page](https://github.com/DezzK/monjaro-selector/releases) and install it (enable "install from unknown sources" if the head unit asks).
 2. **Open & allow** — launch the app and grant the **"Display over other apps"** permission when prompted.
-3. **Set up your modes** — in settings, build your list under **Active modes** and **Available modes** (details below). The overlay now pops up whenever the drive mode changes by another means (for example a voice command), and you can tap a mode to switch.
+3. **Set up your modes** — in settings, build your list under **Your selector** and **Available modes** (details below). The overlay now pops up whenever the drive mode changes by another means (for example a voice command), and you can tap a mode to switch.
 
 > For the full experience — turning the physical knob (or a steering-wheel button) to drive *only* this overlay, with the stock screen out of the way — set up **MConfig+**. See [Connect the physical knob](#connect-the-physical-knob-mconfig).
 
@@ -47,16 +48,17 @@ Either way, the overlay is yours to shape: choose the modes, set the order, and 
 
 ## Setting up your modes
 
-Open the app to reach **Drive mode selector** settings. The mode list has two sections:
+Open the app to reach its settings. The top bar shows whether the selector is running and which mode the car is in, with a **Show overlay** button next to it.
 
-- **Active modes** (on top) — the modes shown on your overlay. **Drag to reorder**, tap the **×** to remove one.
-- **Available modes** (below) — every other known mode. **Tap a chip** to add it to your active list.
+- **Your selector** (top left) — your overlay as it looks on screen, with the car's current mode highlighted. **Drag a tile** (by its grip, or with a long press) to reorder; tap its **×** to remove it.
+- **Available modes** (below it) — every other known mode. **Tap a chip** to add it to the end of your selector.
+- On the right — the overlay's behavior, its auto-hide times and the MConfig+ instructions.
 
 ### The fastest way to set up
 
-1. Tap **Probe car** — the app asks your car which drive modes it reports as supported and moves those into your **Active modes** automatically.
+1. Tap **Probe car** — the app asks your car which drive modes it reports as supported and moves those into **Your selector** automatically.
 2. Add any hidden modes by hand — some modes the manufacturer hides but that still work (for example **Sand** on the Monjaro) won't show up in the probe. Just tap them in **Available modes**.
-3. Drag your active modes into the order you like.
+3. Drag the tiles into the order you like.
 
 That's the whole setup — from here the selector is ready to go.
 
@@ -64,9 +66,9 @@ That's the whole setup — from here the selector is ready to go.
 
 - **Carousel: active in center** — turn this on and the list rotates so the current mode always sits in the middle of the overlay.
 - **Day / night theme** — follows your head unit automatically.
-- **Auto-hide duration** — set three separate times: for a plain **"show"**, **after a mode switch**, and **after selecting a mode by tap**. Touching the overlay (tap or scroll) resets the timer. Tap inside or outside the overlay to dismiss it.
+- **Auto-hide duration** — set three separate times: for a plain **"show"**, **after a mode switch**, and **after selecting a mode by tap**. The bar under the modes counts the time down; touching the overlay (tap or scroll) resets it. Tap inside or outside the overlay to dismiss it.
 - **First press wakes the overlay** — when the overlay is hidden, the first knob press only shows the current mode, like the stock selector; further presses switch modes. With MConfig+ v43 and newer this already happens without the setting.
-- **Show overlay now** — pops the selector up without changing the mode (a steering-wheel button does the same thing).
+- **Show overlay** — pops the selector up without changing the mode (a steering-wheel button does the same thing).
 - **Interface** — available in **Russian** and **English**.
 
 The app also **starts automatically** after the head unit boots, so the selector is ready whenever you are.

@@ -275,6 +275,75 @@ public class DriveModeSwitcherTest {
         assertTrue(host.failures.isEmpty());
     }
 
+    @Test
+    public void switchingLastsUntilCarHasSelection() {
+        switcher.onModeObserved(ECO);
+        assertFalse(switcher.isSwitching());
+
+        switcher.select(SPORT);
+        assertTrue(switcher.isSwitching());
+        assertTrue(host.applied.isEmpty());
+
+        switcher.onModeObserved(SPORT);
+        assertFalse(switcher.isSwitching());
+        assertEquals(List.of(SPORT), host.applied);
+    }
+
+    @Test
+    public void intermediateModeDoesNotEndSwitching() {
+        switcher.onModeObserved(ECO);
+        click(1);
+        click(1);
+
+        switcher.onModeObserved(SPORT);
+        assertTrue("car is on its way to the newer selection", switcher.isSwitching());
+        assertTrue(host.applied.isEmpty());
+
+        switcher.onModeObserved(ADAPTIVE);
+        assertFalse(switcher.isSwitching());
+        assertEquals(List.of(ADAPTIVE), host.applied);
+    }
+
+    @Test
+    public void readBackOfSelectionEndsSwitching() {
+        switcher.onModeObserved(ECO);
+        switcher.select(SPORT);
+
+        host.advance(DriveModeSwitcher.VERIFY_DELAY_MS);
+        host.answerRead(SPORT);
+
+        assertFalse(switcher.isSwitching());
+        assertEquals(List.of(SPORT), host.applied);
+    }
+
+    @Test
+    public void comingBackToKeptModeEndsSwitching() {
+        switcher.onModeObserved(ECO);
+        click(1);
+        click(-1);
+
+        host.advance(DriveModeSwitcher.VERIFY_DELAY_MS);
+        host.answerRead(ECO);
+
+        assertFalse(switcher.isSwitching());
+        assertEquals(List.of(ECO), host.applied);
+    }
+
+    @Test
+    public void refusedModeIsNotApplied() {
+        switcher.onModeObserved(ECO);
+        switcher.select(OFFROAD);
+
+        for (int i = 0; i < DriveModeSwitcher.MAX_ATTEMPTS; i++) {
+            host.advance(DriveModeSwitcher.VERIFY_DELAY_MS);
+            host.answerRead(ECO);
+        }
+
+        assertFalse(switcher.isSwitching());
+        assertTrue(host.applied.isEmpty());
+        assertEquals(List.of(ECO), host.failures);
+    }
+
     /** What the service does for a knob click. */
     private void click(int delta) {
         List<Integer> path = DriveModeSwitcher.stepPath(switcher.getSelectedMode(), delta, ORDER);
@@ -286,6 +355,7 @@ public class DriveModeSwitcherTest {
         long now;
         final List<Integer> requests = new ArrayList<>();
         final List<Integer> failures = new ArrayList<>();
+        final List<Integer> applied = new ArrayList<>();
         private final List<IntConsumer> pendingReads = new ArrayList<>();
         private final List<Scheduled> scheduled = new ArrayList<>();
 
@@ -322,6 +392,11 @@ public class DriveModeSwitcherTest {
         @Override
         public void onSwitchFailed(int actualMode) {
             failures.add(actualMode);
+        }
+
+        @Override
+        public void onSelectionApplied(int mode) {
+            applied.add(mode);
         }
 
         /** Moves the clock forward, running the tasks that fall due on the way. */

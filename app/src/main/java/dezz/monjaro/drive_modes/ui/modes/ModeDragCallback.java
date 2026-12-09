@@ -23,16 +23,17 @@ import androidx.recyclerview.widget.RecyclerView;
 
 public class ModeDragCallback extends ItemTouchHelper.SimpleCallback {
 
-    private final ModeListAdapter adapter;
+    private final SelectorStripAdapter adapter;
 
-    public ModeDragCallback(@NonNull ModeListAdapter adapter) {
-        super(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0);
+    public ModeDragCallback(@NonNull SelectorStripAdapter adapter) {
+        super(ItemTouchHelper.START | ItemTouchHelper.END, 0);
         this.adapter = adapter;
     }
 
     @Override
     public boolean isLongPressDragEnabled() {
-        return false;
+        // The grip starts a drag at once; a long press anywhere on the tile does too.
+        return true;
     }
 
     @Override
