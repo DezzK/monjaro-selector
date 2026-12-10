@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Content of a ModeTileView; sizes and colors are set by the view. -->
+<!-- Content of a ModeTileView; sizes and colors are set by the view.
+     A tile is wrap_content with a minWidth, and FrameLayout stretches a
+     match_parent child to that width only while another one (the pending
+     ring) is visible; layout_gravity keeps the content centered either way. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:parentTag="android.widget.FrameLayout">
@@ -7,6 +10,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:layout_gravity="center"
         android:gravity="center"
         android:orientation="vertical"
         android:paddingHorizontal="12dp">
