@@ -24,7 +24,6 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.PixelFormat;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.DisplayMetrics;
@@ -81,6 +80,10 @@ import dezz.monjaro.drive_modes.util.Logs;
  *  - Until the car confirms the selected mode, its tile shows that it is
  *    switching ({@link #setSwitching}).
  *  - A bar under the tiles runs down the time left until auto-hide.
+ *  - The window exists only while the overlay is on screen: it is removed when
+ *    the overlay hides and added anew when it shows. Android stacks overlay
+ *    windows of the same type in the order they were added, so a fresh window
+ *    comes up above the floating widgets of other apps instead of under them.
  */
 public class OverlayController {
 
@@ -307,7 +310,7 @@ public class OverlayController {
                 .setInterpolator(new AccelerateDecelerateInterpolator())
                 .withEndAction(() -> {
                     hiding = false;
-                    if (root != null) root.setVisibility(View.GONE);
+                    detachWindow();
                     broadcastVisibility(false);
                 })
                 .start();
@@ -324,17 +327,15 @@ public class OverlayController {
         handler.removeCallbacks(hideRunnable);
         cancelQueuedSteps();
         if (timerBar != null) timerBar.animate().cancel();
-        removePendingLayoutListener();
-        if (root != null && attached) {
-            try {
-                windowManager.removeView(root);
-            } catch (IllegalArgumentException ignored) {
-            }
-        }
+        detachWindow();
         // If the overlay was still visible when teardown started, MConfig+
         // would otherwise be left thinking it is showing forever.
         broadcastVisibility(false);
-        attached = false;
+        releaseViews();
+    }
+
+    /** Drops the views, so the next show inflates them from scratch. */
+    private void releaseViews() {
         root = null;
         overlayCard = null;
         recycler = null;
@@ -465,9 +466,56 @@ public class OverlayController {
     // Window / view setup
     // ------------------------------------------------------------------
 
-    @SuppressLint("ClickableViewAccessibility")
+    /**
+     * Puts the overlay window on screen, inflating the views on first use. The
+     * window is added anew on every appearance, see the class doc for why.
+     */
     private void ensureAttached() {
-        if (root != null && attached) return;
+        if (attached) return;
+        if (root == null) inflateViews();
+
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.CENTER;
+
+        root.setVisibility(View.INVISIBLE);
+        root.setAlpha(0f);
+        try {
+            windowManager.addView(root, lp);
+            attached = true;
+        } catch (Throwable t) {
+            Logs.w("addView failed: " + t.getMessage());
+            releaseViews();
+        }
+    }
+
+    /**
+     * Takes the overlay window off screen. The views and their state stay, so
+     * the next {@link #ensureAttached} puts the same overlay back.
+     */
+    private void detachWindow() {
+        // A listener parked on this window's tree observer would never fire
+        // once the window is gone — the next window gets a new observer.
+        removePendingLayoutListener();
+        if (root != null && attached) {
+            try {
+                windowManager.removeView(root);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        attached = false;
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void inflateViews() {
         root = LayoutInflater.from(context).inflate(R.layout.overlay_root, null);
         overlayCard = root.findViewById(R.id.overlay_card);
         castShadowAsSeeThrough((MaterialCardView) overlayCard);
@@ -524,36 +572,6 @@ public class OverlayController {
             }
             return false;
         });
-
-        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                : WindowManager.LayoutParams.TYPE_PHONE;
-
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                type,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                        | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-                PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.CENTER;
-
-        root.setVisibility(View.INVISIBLE);
-        root.setAlpha(0f);
-        try {
-            windowManager.addView(root, lp);
-            attached = true;
-        } catch (Throwable t) {
-            Logs.w("addView failed: " + t.getMessage());
-            root = null;
-            overlayCard = null;
-            recycler = null;
-            timerBar = null;
-            attached = false;
-        }
     }
 
     /**
