@@ -10,8 +10,10 @@
     <color name="m3_on_surface_variant">#A4A8B2</color>
     <color name="m3_outline">#3A3D45</color>
 
-    <color name="overlay_card">#F010131A</color>
-    <color name="overlay_hairline">#14FFFFFF</color>
+    <!-- Lighter than the stock dark screens, which dimming alone does not set
+         a dark card apart from. -->
+    <color name="overlay_card">#F21C212B</color>
+    <color name="overlay_hairline">#38FFFFFF</color>
 
     <color name="status_ok">#7DDDA2</color>
 

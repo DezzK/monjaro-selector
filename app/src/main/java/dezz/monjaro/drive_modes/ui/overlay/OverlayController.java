@@ -42,6 +42,7 @@ import android.view.animation.LinearInterpolator;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.res.ResourcesCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.LinearSnapHelper;
@@ -84,6 +85,8 @@ import dezz.monjaro.drive_modes.util.Logs;
  *    the overlay hides and added anew when it shows. Android stacks overlay
  *    windows of the same type in the order they were added, so a fresh window
  *    comes up above the floating widgets of other apps instead of under them.
+ *  - Everything under the overlay is dimmed while it is on screen, so the card
+ *    stands out from a background of its own color ({@link #setBackdropDimmed}).
  */
 public class OverlayController {
 
@@ -129,6 +132,9 @@ public class OverlayController {
     private final List<Runnable> queuedSteps = new ArrayList<>();
 
     private View root;
+    /** Parameters of the window on screen; null while there is none. */
+    @Nullable
+    private WindowManager.LayoutParams windowParams;
     private View overlayCard;
     private RecyclerView recycler;
     private View timerBar;
@@ -136,7 +142,6 @@ public class OverlayController {
     private SnapHelper snapHelper;
     /** Auto-hide duration for the CURRENT show. Recomputed on every show call. */
     private int currentAutoHideMs = 3000;
-    private boolean attached;
     private boolean hiding;
     private boolean carouselMode;
 
@@ -298,8 +303,9 @@ public class OverlayController {
 
     @MainThread
     public void hide() {
-        if (root == null || !attached || hiding) return;
+        if (root == null || !isAttached() || hiding) return;
         hiding = true;
+        setBackdropDimmed(false);
         cancelQueuedSteps();
         handler.removeCallbacks(hideRunnable);
         root.animate().cancel();
@@ -450,7 +456,7 @@ public class OverlayController {
 
     private boolean isCurrentlyVisible() {
         return root != null
-                && attached
+                && isAttached()
                 && !hiding
                 && root.getVisibility() == View.VISIBLE
                 && root.getAlpha() > 0.01f;
@@ -471,7 +477,7 @@ public class OverlayController {
      * window is added anew on every appearance, see the class doc for why.
      */
     private void ensureAttached() {
-        if (attached) return;
+        if (isAttached()) return;
         if (root == null) inflateViews();
 
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
@@ -485,12 +491,13 @@ public class OverlayController {
                         | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.CENTER;
+        lp.dimAmount = ResourcesCompat.getFloat(context.getResources(), R.dimen.overlay_backdrop_dim);
 
         root.setVisibility(View.INVISIBLE);
         root.setAlpha(0f);
         try {
             windowManager.addView(root, lp);
-            attached = true;
+            windowParams = lp;
         } catch (Throwable t) {
             Logs.w("addView failed: " + t.getMessage());
             releaseViews();
@@ -505,13 +512,34 @@ public class OverlayController {
         // A listener parked on this window's tree observer would never fire
         // once the window is gone — the next window gets a new observer.
         removePendingLayoutListener();
-        if (root != null && attached) {
+        if (root != null && isAttached()) {
             try {
                 windowManager.removeView(root);
             } catch (IllegalArgumentException ignored) {
             }
         }
-        attached = false;
+        windowParams = null;
+    }
+
+    private boolean isAttached() {
+        return windowParams != null;
+    }
+
+    /**
+     * Dims the screen under the overlay window, or brings it back. The system
+     * draws and fades the dimming, and touches outside the card still pass
+     * through to the app below.
+     *
+     * Blurring the screen would need Android 12 or a way to read its pixels.
+     * The head unit runs Android 9, which gives an app neither.
+     */
+    private void setBackdropDimmed(boolean dimmed) {
+        if (windowParams == null) return;
+        int dimFlag = WindowManager.LayoutParams.FLAG_DIM_BEHIND;
+        int flags = dimmed ? windowParams.flags | dimFlag : windowParams.flags & ~dimFlag;
+        if (flags == windowParams.flags) return;
+        windowParams.flags = flags;
+        windowManager.updateViewLayout(root, windowParams);
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -593,12 +621,18 @@ public class OverlayController {
 
     private void appearIfNeeded() {
         if (root == null) return;
+        // A fade-out that has only just begun still looks fully shown, and left
+        // running it would take the window away: stop it and fade back in from there.
+        boolean wasHiding = hiding;
         hiding = false;
-        if (root.getVisibility() != View.VISIBLE || root.getAlpha() < 0.99f) {
-            root.setVisibility(View.VISIBLE);
-            root.setTranslationY(12f);
-            root.setAlpha(0f);
+        setBackdropDimmed(true);
+        if (wasHiding || root.getVisibility() != View.VISIBLE || root.getAlpha() < 0.99f) {
             root.animate().cancel();
+            if (!wasHiding) {
+                root.setVisibility(View.VISIBLE);
+                root.setTranslationY(12f);
+                root.setAlpha(0f);
+            }
             root.animate()
                     .alpha(1f)
                     .translationY(0f)

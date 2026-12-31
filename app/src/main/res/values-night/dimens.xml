@@ -2,4 +2,7 @@
 <resources>
     <!-- A dark card needs a stronger tint for the same visible fill. -->
     <item name="tile_fill_alpha" type="dimen" format="float">0.16</item>
+
+    <!-- A dark screen needs more dimming to fall behind a dark card. -->
+    <item name="overlay_backdrop_dim" type="dimen" format="float">0.7</item>
 </resources>

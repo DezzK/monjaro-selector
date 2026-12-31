@@ -14,6 +14,7 @@ Switching drive modes on your **Geely Monjaro** shouldn't mean poking at a slow,
 - **Your modes, your order** — pick only the modes you actually use and arrange them how you like.
 - **Two ways to switch** — tap a mode on the overlay, or turn the physical selector knob (the knob needs MConfig+, see below).
 - **You see what the car is doing** — while the car is still switching, the new mode's tile pulses and says so; a thin bar under the modes shows how long the overlay stays up.
+- **Easy to spot on any screen** — while the overlay is up, the screen behind it dims, so the modes do not blend into a map or an app of the same color.
 - **Always there when you need it** — pop the selector up with a steering-wheel button without changing the mode, and it tucks itself away again automatically.
 
 ---

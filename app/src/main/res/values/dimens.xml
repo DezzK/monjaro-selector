@@ -46,4 +46,8 @@
 
     <!-- Share of the mode color filling the selected tile: light theme. -->
     <item name="tile_fill_alpha" type="dimen" format="float">0.12</item>
+
+    <!-- How far the screen under the overlay is dimmed, from 0 (not at all) to
+         1 (black): light theme. -->
+    <item name="overlay_backdrop_dim" type="dimen" format="float">0.6</item>
 </resources>
